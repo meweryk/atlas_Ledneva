@@ -14,12 +14,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Атлас">
+    <script src="./js/version.js"></script>
     <style>
         /* ===== Заставка: солнце вращается 2 с на звёздном небе, затем плавно исчезает ===== */
         #splash {
             position: fixed; inset: 0; z-index: 3000;
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-            background: radial-gradient(ellipse at 50% 35%, #3b1d5e 0%, #1a1033 45%, #07070f 100%);
+            background: #07070f url('pictures/splash-bg.webp') center / cover no-repeat;
             transition: opacity 0.7s ease, transform 0.7s ease;
         }
         #splash.is-hiding { opacity: 0; transform: scale(1.04); pointer-events: none; }
@@ -38,6 +39,10 @@
             text-shadow: 0 0 12px rgba(245, 180, 60, 0.45);
         }
         @keyframes splash-spin { from { transform: rotate(0deg) scale(0.9); opacity: 0.6; } 25% { opacity: 1; } to { transform: rotate(360deg) scale(1); } }
+        #splash .splash-version {
+            position: relative; color: rgba(230, 220, 255, 0.6); font: 400 0.8rem system-ui, sans-serif;
+            letter-spacing: 0.05em; margin-top: -12px; opacity: 0; animation: splash-fade 1.2s 0.8s ease forwards;
+        }
         @keyframes splash-fade { to { opacity: 1; } }
         @media (prefers-reduced-motion: reduce) { #splash .splash-sun { animation-duration: 0.01s; } }
     </style>
@@ -47,6 +52,7 @@
         <canvas id="splashStars"></canvas>
         <img class="splash-sun" src="pictures/icon-512.png" alt="" decoding="sync" fetchpriority="high">
         <div class="splash-title">Атлас</div>
+        <div class="splash-version">версия <span data-app-version></span></div>
     </div>
     <script>
     (function () {
@@ -58,13 +64,14 @@
             sessionStorage.setItem('atlas_splash_shown', '1');
         } catch (e) {}
         if (skip) { splash.remove(); return; }
+        var v = splash.querySelector('[data-app-version]'); if (v) v.textContent = self.APP_VERSION || '';
 
         var c = document.getElementById('splashStars'), ctx = c.getContext('2d');
         var dpr = Math.min(window.devicePixelRatio || 1, 2), stars = [], raf;
         function size() { c.width = innerWidth * dpr; c.height = innerHeight * dpr; }
         size();
         var colors = ['255,255,255', '255,226,170', '190,205,255', '255,190,150'];
-        for (var i = 0; i < 160; i++) stars.push({
+        for (var i = 0; i < 70; i++) stars.push({
             x: Math.random(), y: Math.random(), r: (Math.random() * 1.3 + 0.3) * dpr,
             p: Math.random() * 6.28, s: Math.random() * 3 + 1.5, c: colors[i % 4]
         });
@@ -674,7 +681,7 @@
 
     <footer class="footer mt-auto py-1">
         <div class="container text-center">
-            <span class="text-muted small">© 2026 Атлас by meweryk</span>
+            <span class="text-muted small">© 2026 Атлас by meweryk · версия <span data-app-version></span></span>
         </div>
     </footer>
 
@@ -689,6 +696,8 @@
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><a class="dropdown-item" href="./LUXE METALLICS.html"><i class="bi bi-stars"></i> Световые озёра</a></li>
                 <li><button class="dropdown-item" type="button" data-nav="about"><i class="bi bi-info-circle"></i> О программе</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><span class="dropdown-item-text small text-muted">Версия <span data-app-version></span></span></li>
             </ul>
         </div>
     </nav>
@@ -730,8 +739,24 @@
             }).catch(err => console.log('SW registration failed:', err));
 
             // === ИЗМЕНЕНО: async + await window.atlasConfirm ===
+            // Новая версия ставится только после согласия пользователя
+            function askVersion(worker) {
+                return new Promise(resolve => {
+                    try {
+                        const ch = new MessageChannel();
+                        ch.port1.onmessage = e => resolve(e.data && e.data.version);
+                        worker.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
+                        setTimeout(() => resolve(null), 1500);
+                    } catch (e) { resolve(null); }
+                });
+            }
             async function promptUpdate(worker) {
-                const ok = await window.atlasConfirm('Доступна новая версия приложения. Обновить?');
+                const next = await askVersion(worker);
+                const cur = self.APP_VERSION ? `v${self.APP_VERSION}` : '';
+                const text = next && cur && next !== cur
+                    ? `Доступна новая версия приложения: ${next} (у вас ${cur}). Обновить сейчас?`
+                    : 'Доступна новая версия приложения. Обновить сейчас?';
+                const ok = await window.atlasConfirm(text);
                 if (ok) {
                     worker.postMessage({ type: 'SKIP_WAITING' });
                 }

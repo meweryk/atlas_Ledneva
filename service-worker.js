@@ -6,7 +6,8 @@
 //  - Предзагрузка всех фото из pictures/ через point.json
 // =============================================================
 
-const CACHE_VERSION = 'v5.21';
+importScripts('./js/version.js');
+const CACHE_VERSION = 'v' + self.APP_VERSION;
 const STATIC_CACHE_NAME = `atlas-static-${CACHE_VERSION}`;
 const IMAGES_CACHE_NAME = `atlas-images-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `atlas-data-${CACHE_VERSION}`;
@@ -31,6 +32,8 @@ const STATIC_URLS = [
     './js/star.js',
     './js/nozod.js',
     './js/offline.js',
+    './js/version.js',
+    './pictures/splash-bg.webp',
     './js/programs.js',
     
     // Локальный Bootstrap
