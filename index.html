@@ -25,16 +25,19 @@
         #splash.is-hiding { opacity: 0; transform: scale(1.04); pointer-events: none; }
         #splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
         #splash .splash-sun {
+            box-shadow: 0 0 40px 6px rgba(255, 190, 70, 0.35);
             position: relative; width: min(46vw, 220px); height: min(46vw, 220px);
+            border-radius: 50%; clip-path: circle(48.5% at 50% 50%);
             filter: drop-shadow(0 0 28px rgba(255, 190, 70, 0.55));
-            animation: splash-spin 2s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+            /* Неспешный оборот по часовой стрелке: мягкий разгон и торможение */
+            animation: splash-spin 2s ease-in-out both;
         }
         #splash .splash-title {
             position: relative; color: #f5d27a; font: 600 1.35rem/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             letter-spacing: 0.08em; text-transform: uppercase; opacity: 0; animation: splash-fade 1.2s 0.5s ease forwards;
             text-shadow: 0 0 12px rgba(245, 180, 60, 0.45);
         }
-        @keyframes splash-spin { from { transform: rotate(0deg) scale(0.85); } to { transform: rotate(360deg) scale(1); } }
+        @keyframes splash-spin { from { transform: rotate(0deg) scale(0.9); opacity: 0.6; } 25% { opacity: 1; } to { transform: rotate(360deg) scale(1); } }
         @keyframes splash-fade { to { opacity: 1; } }
         @media (prefers-reduced-motion: reduce) { #splash .splash-sun { animation-duration: 0.01s; } }
     </style>
@@ -42,19 +45,7 @@
 <body>
     <div id="splash" aria-hidden="true">
         <canvas id="splashStars"></canvas>
-        <svg class="splash-sun" viewBox="0 0 200 200">
-            <defs>
-                <radialGradient id="sunCore" cx="50%" cy="45%" r="55%">
-                    <stop offset="0" stop-color="#fff6d0"/><stop offset="0.55" stop-color="#ffc94a"/><stop offset="1" stop-color="#e8841c"/>
-                </radialGradient>
-                <linearGradient id="sunRay" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f08a24"/>
-                </linearGradient>
-            </defs>
-            <g fill="none" stroke="url(#sunRay)" stroke-width="7" stroke-linecap="round"><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(0 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(30 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(60 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(90 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(120 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(150 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(180 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(210 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(240 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(270 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(300 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(330 100 100)"/></g>
-            <circle cx="100" cy="100" r="34" fill="url(#sunCore)"/>
-            <circle cx="100" cy="100" r="44" fill="none" stroke="#ffd36b" stroke-opacity="0.55" stroke-width="2"/>
-        </svg>
+        <img class="splash-sun" src="pictures/icon-512.png" alt="" decoding="sync" fetchpriority="high">
         <div class="splash-title">Атлас</div>
     </div>
     <script>
