@@ -22,6 +22,32 @@
     const countEl = document.getElementById('programCount');
     const fromSelect = document.getElementById('programFromPathology');
     const titleEl = document.getElementById('programModalTitle');
+    const sectionSelect = document.getElementById('programSection');
+    const sectionNewInput = document.getElementById('programSectionNew');
+    const NEW_SECTION = '__new__';
+
+    // Раздел программы: «Мои программы», любой из имеющихся или новый
+    function fillSectionSelect(current) {
+        const sections = getAllSections();
+        sectionSelect.innerHTML = sections.map(sec =>
+            `<option value="${escapeHtml(sec.key)}">${escapeHtml(sec.title)}</option>`).join('') +
+            `<option value="${NEW_SECTION}">+ Новый раздел…</option>`;
+        const value = current && sections.some(sec => sec.key === current) ? current : 'programs';
+        sectionSelect.value = value;
+        sectionNewInput.value = '';
+        sectionNewInput.hidden = true;
+    }
+    sectionSelect.addEventListener('change', () => {
+        sectionNewInput.hidden = sectionSelect.value !== NEW_SECTION;
+        if (!sectionNewInput.hidden) sectionNewInput.focus();
+    });
+    function chosenSection() {
+        if (sectionSelect.value !== NEW_SECTION) return sectionSelect.value;
+        const title = sectionNewInput.value.trim().replace(/\s+/g, ' ');
+        if (!title) return null;
+        const same = getAllSections().find(sec => sec.title.toLowerCase() === title.toLowerCase());
+        return same ? same.key : `custom:${title}`;
+    }
 
     let editingName = null;   // имя программы, которую редактируем (null — новая)
     let selected = [];        // точки программы (копии)
@@ -149,6 +175,7 @@
         selected = existing ? existing.point.map(copyPoint) : [];
         titleEl.textContent = existing ? 'Изменить программу' : 'Новая программа';
         nameInput.value = existing ? existing.name : '';
+        fillSectionSelect(existing ? classifyPathology(existing).key : 'programs');
         searchInput.value = '';
         resultsEl.innerHTML = '';
         resultsEl.hidden = true;
@@ -221,6 +248,12 @@
             searchInput.focus();
             return;
         }
+        const section = chosenSection();
+        if (!section) {
+            alert('Введите название нового раздела');
+            sectionNewInput.focus();
+            return;
+        }
         const clash = pathologiesData.find(p => p.name.toLowerCase() === name.toLowerCase() && p.name !== editingName);
         if (clash) {
             alert(`Патология или программа «${clash.name}» уже есть. Выберите другое название.`);
@@ -233,6 +266,7 @@
             const prog = findPathology(editingName);
             if (prog) {
                 prog.point = points;
+                if (section === 'programs') delete prog.section; else prog.section = section;
                 if (prog.name !== name) {
                     // История хранит имя патологии — переносим записи на новое имя
                     const history = loadHistory();
@@ -245,7 +279,9 @@
                 }
             }
         } else {
-            pathologiesData.push({ name, links: [], point: points });
+            const prog = { name, links: [], point: points };
+            if (section !== 'programs') prog.section = section;
+            pathologiesData.push(prog);
         }
         sortPathologies();
         afterDataChange();

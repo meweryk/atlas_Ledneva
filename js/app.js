@@ -240,6 +240,7 @@ function computeOverrides(current, base) {
             ov.pathologies[cp.name] = {
                 custom: true,
                 links: Array.isArray(cp.links) ? cp.links : [],
+                ...(cp.section ? { section: String(cp.section) } : {}),
                 // Точка, не изменённая относительно базы, помечается ref:true —
                 // при обновлении point.json она подтянет свежее описание и фото.
                 points: points.map(pt => {
@@ -302,6 +303,7 @@ function applyOverrides(base, ov) {
                 });
             } else {
                 target = { name, links: Array.isArray(e.links) ? e.links : [], point: points };
+                if (typeof e.section === 'string' && e.section) target.section = e.section;
                 result.push(target);
                 byName.set(name, target);
             }
@@ -853,7 +855,12 @@ const OPEN_SECTIONS_KEY = 'atlas_ledneva_open_sections';
 
 // Раздел и короткое название (без сокращения) для патологии.
 function classifyPathology(pathology) {
-    if (isCustomPathology(pathology)) return { key: 'programs', short: pathology.name };
+    if (isCustomPathology(pathology)) {
+        const sec = pathology.section;
+        if (sec && PATHOLOGY_SECTIONS.some(s => s.key === sec)) return { key: sec, short: pathology.name };
+        if (sec && sec.startsWith('custom:')) return { key: sec, short: pathology.name };
+        return { key: 'programs', short: pathology.name };
+    }
     const name = String(pathology.name || '');
     const m = name.match(/^\s*([^\s\-–—][^\-–—]{0,14}?)\s*[-–—]\s*(.+)$/);
     if (m) {
@@ -866,6 +873,25 @@ function classifyPathology(pathology) {
     }
     if (/^общеукреп/i.test(name)) return { key: 'general', short: name };
     return { key: 'other', short: name };
+}
+
+// Свои разделы, заданные в программах («custom:Название»), — после «Мои программы»
+const CUSTOM_SECTION_COLORS = ['#a0522d', '#2e7d6b', '#6a5acd', '#b5651d', '#3b7a9e', '#8b3a62'];
+function customSectionTitle(key) { return String(key).slice('custom:'.length); }
+function getAllSections() {
+    const custom = [];
+    pathologiesData.forEach(p => {
+        const sec = p.section;
+        if (sec && sec.startsWith('custom:') && isCustomPathology(p) && !custom.includes(sec)) custom.push(sec);
+    });
+    custom.sort((a, b) => customSectionTitle(a).localeCompare(customSectionTitle(b), 'ru'));
+    const extra = custom.map((key, i) => ({
+        key, title: customSectionTitle(key), icon: 'bookmark-star-fill',
+        color: CUSTOM_SECTION_COLORS[i % CUSTOM_SECTION_COLORS.length], domId: `u${i}`
+    }));
+    const list = PATHOLOGY_SECTIONS.map(s => ({ ...s, domId: s.key }));
+    list.splice(1, 0, ...extra);
+    return list;
 }
 
 function getOpenSections() {
@@ -886,22 +912,25 @@ function renderAccordion() {
     const groups = pathologiesData.map(p => classifyPathology(p));
     groups.forEach(g => { sectionCounts[g.key] = (sectionCounts[g.key] || 0) + 1; });
 
-    PATHOLOGY_SECTIONS.forEach(sec => {
+    const allSections = getAllSections();
+    const domIdByKey = {};
+    allSections.forEach(sec => {
         if (!sectionCounts[sec.key]) return;
+        domIdByKey[sec.key] = sec.domId;
         const isOpen = openSections.has(sec.key);
         const el = document.createElement('section');
         el.className = 'path-section';
-        el.dataset.section = sec.key;
+        el.dataset.section = sec.domId;
         el.style.setProperty('--sec', sec.color);
         el.innerHTML = `
-            <button class="section-header${isOpen ? '' : ' collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#sec-${sec.key}" aria-expanded="${isOpen}" aria-controls="sec-${sec.key}">
+            <button class="section-header${isOpen ? '' : ' collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#sec-${sec.domId}" aria-expanded="${isOpen}" aria-controls="sec-${sec.domId}">
                 <span class="section-icon"><i class="bi bi-${sec.icon}"></i></span>
                 <span class="section-title">${escapeHtml(sec.title)}</span>
                 <span class="section-count">${sectionCounts[sec.key]}</span>
                 <i class="bi bi-chevron-down section-chevron"></i>
             </button>
-            <div id="sec-${sec.key}" class="collapse section-collapse${isOpen ? ' show' : ''}" data-bs-parent="#pathologyAccordion">
-                <div class="section-body" id="secbody-${sec.key}"></div>
+            <div id="sec-${sec.domId}" class="collapse section-collapse${isOpen ? ' show' : ''}" data-bs-parent="#pathologyAccordion">
+                <div class="section-body" id="secbody-${sec.domId}"></div>
             </div>`;
         const col = el.querySelector('.section-collapse');
         col.addEventListener('shown.bs.collapse', (e) => {
@@ -991,7 +1020,7 @@ function renderAccordion() {
                 </button>
                 <span class="path-actions"></span>
             </h2>
-            <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#secbody-${group.key}">
+            <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#secbody-${domIdByKey[group.key]}">
                 <div class="accordion-body">${pointsHtml}</div>
             </div>
         `;
@@ -2058,9 +2087,10 @@ document.getElementById('clearCommonPointsBtn')?.addEventListener('click', () =>
 });
 
 // ========== Секундомер ==========
+// Кнопка внизу справа: тап — старт/пауза, двойной тап — сброс.
+// Двойной тап по цифрам вверху тоже сбрасывает.
 const timerDisplay = document.getElementById('timerDisplay');
 const timerStartPauseBtn = document.getElementById('timerStartPause');
-const timerResetBtn = document.getElementById('timerReset');
 
 let timerInterval = null;
 let timerSeconds = 0;
@@ -2072,20 +2102,27 @@ function updateTimerDisplay() {
     timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 }
 
+function syncTimerButton() {
+    if (!timerStartPauseBtn) return;
+    timerStartPauseBtn.innerHTML = timerRunning ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+    timerStartPauseBtn.classList.toggle('is-running', timerRunning);
+    timerStartPauseBtn.setAttribute('aria-label', timerRunning ? 'Секундомер: пауза' : 'Секундомер: старт');
+    timerDisplay?.classList.toggle('is-running', timerRunning);
+}
+
 function toggleTimer() {
     if (timerRunning) {
         clearInterval(timerInterval);
         timerInterval = null;
         timerRunning = false;
-        timerStartPauseBtn.innerHTML = '<i class="bi bi-play-circle-fill"></i>';
     } else {
         timerRunning = true;
-        timerStartPauseBtn.innerHTML = '<i class="bi bi-pause-circle-fill"></i>';
         timerInterval = setInterval(() => {
             timerSeconds++;
             updateTimerDisplay();
         }, 1000);
     }
+    syncTimerButton();
 }
 
 function resetTimer() {
@@ -2096,16 +2133,39 @@ function resetTimer() {
     timerRunning = false;
     timerSeconds = 0;
     updateTimerDisplay();
-    timerStartPauseBtn.innerHTML = '<i class="bi bi-play-circle-fill"></i>';
+    syncTimerButton();
+    if (typeof showToast === 'function') showToast('Секундомер сброшен');
+}
+
+// Один тап ждёт 260 мс: если за это время был второй тап — это сброс
+const DOUBLE_TAP_MS = 260;
+let timerTapTimeout = null;
+function onTimerTap() {
+    if (timerTapTimeout) {
+        clearTimeout(timerTapTimeout);
+        timerTapTimeout = null;
+        resetTimer();
+        return;
+    }
+    timerTapTimeout = setTimeout(() => {
+        timerTapTimeout = null;
+        toggleTimer();
+    }, DOUBLE_TAP_MS);
 }
 
 if (timerStartPauseBtn) {
-    timerStartPauseBtn.addEventListener('click', toggleTimer);
+    timerStartPauseBtn.addEventListener('click', onTimerTap);
+    timerStartPauseBtn.addEventListener('dblclick', e => e.preventDefault());
 }
-if (timerResetBtn) {
-    timerResetBtn.addEventListener('click', resetTimer);
+if (timerDisplay) {
+    let lastTap = 0;
+    timerDisplay.addEventListener('click', () => {
+        const now = Date.now();
+        if (now - lastTap < 350) { resetTimer(); lastTap = 0; } else lastTap = now;
+    });
 }
 updateTimerDisplay();
+syncTimerButton();
 
 // ========== Функції для історії ==========
 function getLastRecordTime(pointName, pathologyName, userId) {
@@ -2873,7 +2933,7 @@ function renderAboutSections() {
         const g = classifyPathology(p);
         (bySection[g.key] = bySection[g.key] || []).push(`${g.short} (${p.point.length})`);
     });
-    box.innerHTML = PATHOLOGY_SECTIONS.filter(sec => bySection[sec.key]).map(sec => `
+    box.innerHTML = getAllSections().filter(sec => bySection[sec.key]).map(sec => `
         <div class="about-section" style="--sec:${sec.color}">
             <div class="about-section-title"><i class="bi bi-${sec.icon}"></i> ${escapeHtml(sec.title)}</div>
             <div class="about-section-items">${bySection[sec.key].map(escapeHtml).join(' · ')}</div>
