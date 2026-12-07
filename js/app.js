@@ -603,6 +603,7 @@ function showPage(page) {
     } else if (page === 'about') {
         aboutPage.style.display = 'block';
         currentPage = 'about';
+        renderAboutSections();
         const versionEl = document.getElementById('appVersion');
         if (versionEl) versionEl.textContent = self.APP_VERSION || 'не определена';
     } else if (page === 'nozod') {
@@ -2862,3 +2863,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Номер версии во всех местах, где он показывается (подвал, меню «Ещё», заставка)
 document.querySelectorAll('[data-app-version]').forEach(el => { el.textContent = self.APP_VERSION || ''; });
+
+// «О программе»: актуальный состав базы по разделам (вместо устаревшего списка)
+function renderAboutSections() {
+    const box = document.getElementById('aboutSections');
+    if (!box || !Array.isArray(pathologiesData)) return;
+    const bySection = {};
+    pathologiesData.forEach(p => {
+        const g = classifyPathology(p);
+        (bySection[g.key] = bySection[g.key] || []).push(`${g.short} (${p.point.length})`);
+    });
+    box.innerHTML = PATHOLOGY_SECTIONS.filter(sec => bySection[sec.key]).map(sec => `
+        <div class="about-section" style="--sec:${sec.color}">
+            <div class="about-section-title"><i class="bi bi-${sec.icon}"></i> ${escapeHtml(sec.title)}</div>
+            <div class="about-section-items">${bySection[sec.key].map(escapeHtml).join(' · ')}</div>
+        </div>`).join('');
+}
