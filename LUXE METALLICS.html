@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Акустическо-Оптический Синтезатор</title>
   <link rel="stylesheet" href="vendor/tailwind.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#090a0f">
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap');
 
@@ -25,7 +28,59 @@
     }
 
     .gold-glow { box-shadow: 0 0 25px rgba(212, 175, 55, 0.2); }
+    /* Выбор аудиофайлов на первом экране (как в Optifreq) */
+    .pick-row { display: flex; gap: 8px; align-items: stretch; }
+    .pick-row #btnPlay { flex: 1; }
+    .pick-btn { position: relative; display: flex; align-items: center; justify-content: center; min-width: 52px; padding: 0 14px;
+      border-radius: 12px; cursor: pointer; background: rgba(15, 23, 42, 0.8); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pick-btn:hover { background: rgba(245, 158, 11, 0.15); }
+    .pick-btn svg { width: 22px; height: 22px; }
+    .pick-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+      background: #d33; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; box-sizing: border-box; }
+    .start-list { display: none; margin: 0 0 14px; font-size: 12px; color: #94a3b8; align-items: center; justify-content: space-between; gap: 10px; }
+    .start-list.on { display: flex; }
+    .start-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .start-list button { flex: none; color: #ff9a9a; border: 1px solid rgba(255,154,154,.4); background: transparent; border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+    @media (max-width: 767px) { .pick-row { width: 100%; } }
 
+    /* Нижняя панель разделов Атласа (на экране показа не видна) */
+    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+    .atlas-tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      display: flex; justify-content: center;
+      background: rgba(12, 13, 20, 0.96); border-top: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: env(safe-area-inset-bottom);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .atlas-tabs a {
+      flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+      padding: 6px 0 5px; min-height: 52px; color: #94a3b8; font-size: 0.7rem; text-decoration: none;
+    }
+    .atlas-tabs a i { font-size: 1.25rem; line-height: 1; }
+    .atlas-tabs a.active { color: #fbbf24; font-weight: 600; }
+    /* Кнопки экрана показа — одним рядом внизу */
+    #overlayControls {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 60%, transparent);
+      padding: 28px 12px calc(12px + env(safe-area-inset-bottom));
+    }
+    #overlayControls .controls-row {
+      display: flex; flex-wrap: nowrap; align-items: center; justify-content: safe center; gap: 8px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    #overlayControls .controls-row::-webkit-scrollbar { display: none; }
+    #overlayControls .controls-row > button { flex: none; }
+    @media (max-width: 480px) {
+      #overlayControls .controls-row { gap: 6px; }
+      #overlayControls .controls-row > button.rounded-full { padding: 8px; }
+    }
+    #btnBack { color: rgba(255,255,255,0.75); padding: 8px; border-radius: 9999px; background: transparent; border: none; cursor: pointer; }
+    #btnBack:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    #btnBack svg { width: 22px; height: 22px; }
+    #playlistPanel { top: auto !important; bottom: 100%; margin-top: 0 !important; margin-bottom: 8px; }
+    #infoDrawer { margin-top: calc(16px + env(safe-area-inset-top)); }
+    /* Высота списка частот постоянная: под 6 пиков (микрофон и файл), не прыгает */
+    #activeSwatches { height: 15.5rem; max-height: none !important; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
     ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
@@ -76,14 +131,21 @@
           class="flex-1 bg-slate-900/80 border border-slate-700/60 rounded-xl p-3 text-amber-100 font-mono text-sm focus:outline-none focus:border-amber-500 transition-all resize-none"
         >1558; 1788; 1880; 2058; 2272; 2423; 2726</textarea>
 
-        <button
-          id="btnPlay"
-          class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-semibold px-8 py-3 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-base whitespace-nowrap"
-        >
-          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          Показать и озвучить
-        </button>
+        <div class="pick-row">
+          <button id="btnPickFiles" type="button" class="pick-btn" title="Выбрать аудиофайлы для плейлиста. Если файлы выбраны, «Показать и озвучить» запустит плейлист" aria-label="Выбрать аудиофайлы для плейлиста">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span id="startPlaylistBadge" class="pick-badge" hidden>0</span>
+          </button>
+          <button
+            id="btnPlay"
+            class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-semibold px-8 py-3 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-base whitespace-nowrap"
+          >
+            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            Показать и озвучить
+          </button>
+        </div>
       </div>
+      <div id="startPlaylistInfo" class="start-list"><span id="startPlaylistText"></span><button id="btnStartClear" type="button">Очистить</button></div>
 
       <!-- Переключатель режимов яркости (3 варианта) -->
       <div class="flex flex-wrap items-center gap-3 mb-4">
@@ -151,14 +213,26 @@
     </div>
   </main>
 
+  <!-- Разделы Атласа -->
+  <nav class="atlas-tabs" aria-label="Разделы">
+    <a href="./index.html#home"><i class="bi bi-house"></i><span>Главная</span></a>
+    <a href="./index.html#search"><i class="bi bi-search"></i><span>Поиск</span></a>
+    <a href="./index.html#history"><i class="bi bi-clock-history"></i><span>История</span></a>
+    <a href="./index.html#nozod"><i class="bi bi-soundwave"></i><span>Нозод</span></a>
+    <a href="#" class="active" aria-current="page"><i class="bi bi-stars"></i><span>Озёра</span></a>
+  </nav>
+
   <!-- FULLSCREEN DISPLAY OVERLAY -->
   <div id="fullscreen-overlay" class="fixed inset-0 z-50 opacity-0 pointer-events-none transition-opacity duration-500 flex flex-col justify-between">
     <canvas id="fluidCanvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
 
-    <!-- TOP HEADER CONTAINER -->
-    <div class="relative z-20 w-full bg-gradient-to-b from-black/90 via-black/50 to-transparent">
-      <div class="p-4 md:p-6 flex justify-between items-start">
-        <div class="flex items-center gap-2 md:gap-3 flex-wrap">
+    <!-- ПАНЕЛЬ УПРАВЛЕНИЯ (внизу, один ряд) -->
+    <div id="overlayControls">
+      <div>
+        <div class="controls-row">
+          <button id="btnBack" type="button" title="Назад" aria-label="Назад">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
           <button
             id="btnToggleInfo"
             title="Информационная панель"
@@ -224,23 +298,7 @@
           </button>
         </div>
 
-        <div class="flex flex-col gap-2 items-end">
-          <button
-            id="btnBack"
-            class="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/30 px-5 py-2 rounded-full font-medium text-sm transition hover:scale-105 shadow-xl flex items-center justify-center gap-2 cursor-pointer w-full"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Вернуться
-          </button>
 
-          <button
-            onclick="goBackToAtlas()"
-            class="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/30 px-5 py-2 rounded-full font-medium text-sm transition hover:scale-105 shadow-xl flex items-center justify-center gap-2 cursor-pointer w-full"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Атлас
-          </button>
-        </div>
       </div>
 
       <!-- ПАНЕЛЬ ПЛЕЙЛИСТА -->
@@ -871,7 +929,24 @@
 
     /* ---------- ПЛЕЙЛИСТ UI ---------- */
 
+    // Строка под кнопкой «Показать и озвучить»: какие файлы выбраны
+    function updateStartPlaylistInfo() {
+      const box = document.getElementById('startPlaylistInfo');
+      const badge = document.getElementById('startPlaylistBadge');
+      const text = document.getElementById('startPlaylistText');
+      if (!box || !badge || !text) return;
+      const n = playlist.length;
+      box.classList.toggle('on', n > 0);
+      badge.hidden = n === 0;
+      badge.textContent = n;
+      if (n > 0) {
+        const names = playlist.slice(0, 2).map(tr => tr.name).join(', ');
+        text.textContent = '🎵 ' + names + (n > 2 ? ' и ещё ' + (n - 2) : '') + ' — запустится плейлист';
+      }
+    }
+
     function updatePlaylistUI() {
+      updateStartPlaylistInfo();
       if (!playlistItems) return;
 
       if (playlist.length === 0) {
@@ -921,7 +996,7 @@
 
     /* ---------- ПЛЕЙЛИСТ: ЛОГИКА ---------- */
 
-    async function addFilesToPlaylist(files) {
+    async function addFilesToPlaylist(files, opts) {
       if (!files || files.length === 0) return;
 
       try {
@@ -943,7 +1018,8 @@
 
         updatePlaylistUI();
 
-        if (!wasPlayingFile) {
+        // На первом экране файлы только добавляются; играть начнут по кнопке
+        if (!wasPlayingFile && !(opts && opts.autoplay === false)) {
           await playTrackFromPlaylist(firstNewIndex);
         }
       } catch (err) {
@@ -1599,7 +1675,8 @@
     audioFileInput.addEventListener('change', (e) => {
       const files = Array.from(e.target.files || []);
       if (files.length > 0) {
-        addFilesToPlaylist(files);
+        const inShow = !fullscreenOverlay.classList.contains('opacity-0');
+        addFilesToPlaylist(files, { autoplay: inShow });
       }
       e.target.value = '';
     });
@@ -1635,8 +1712,19 @@
       }
     });
 
-    btnPlay.addEventListener('click', () => launchShow('text'));
-    btnBack.addEventListener('click', exitShow);
+    btnPlay.addEventListener('click', () => {
+      if (playlist.length > 0) playTrackFromPlaylist(0);   // выбраны файлы — играет плейлист
+      else launchShow('text');                              // нет файлов — частоты
+    });
+    document.getElementById('btnPickFiles').addEventListener('click', () => audioFileInput.click());
+    document.getElementById('btnStartClear').addEventListener('click', () => clearPlaylist());
+    // Открыто из Атласа с автозапуском — «назад» возвращает в Атлас,
+    // иначе — на первый экран синтезатора.
+    const launchedFromAtlas = new URLSearchParams(location.search).get('autoPlay') === '1';
+    btnBack.addEventListener('click', () => {
+      if (launchedFromAtlas && typeof goBackToAtlas === 'function') goBackToAtlas();
+      else exitShow();
+    });
     btnStop.addEventListener('click', togglePlayPause);
     btnToggleSound.addEventListener('click', toggleMute);
     btnToggleInfo.addEventListener('click', toggleInfoDrawer);

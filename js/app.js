@@ -211,8 +211,21 @@ function emptyOverrides() {
     return { v: 2, deletedPathologies: [], pathologies: {} };
 }
 
+// Индекс базовых точек по точному имени (для программ из базовых точек).
+// Одна точка в разных патологиях может иметь разное описание, поэтому
+// храним все вхождения вместе с именем патологии.
+function baseIndexByName(base) {
+    const idx = new Map();
+    base.forEach(p => (p.point || []).forEach(pt => {
+        if (!idx.has(pt.name)) idx.set(pt.name, []);
+        idx.get(pt.name).push({ pathology: p.name, point: pt });
+    }));
+    return idx;
+}
+
 function computeOverrides(current, base) {
     const ov = emptyOverrides();
+    const baseIdx = baseIndexByName(base);
     const baseMap = new Map(base.map(p => [p.name, p]));
     const currentNames = new Set(current.map(p => p.name));
 
@@ -227,7 +240,14 @@ function computeOverrides(current, base) {
             ov.pathologies[cp.name] = {
                 custom: true,
                 links: Array.isArray(cp.links) ? cp.links : [],
-                points: points.map(clonePoint)
+                // Точка, не изменённая относительно базы, помечается ref:true —
+                // при обновлении point.json она подтянет свежее описание и фото.
+                points: points.map(pt => {
+                    const c = clonePoint(pt);
+                    const hit = (baseIdx.get(pt.name) || []).find(x => samePoint(pt, x.point));
+                    if (hit) c.ref = hit.pathology;
+                    return c;
+                })
             };
             return;
         }
@@ -250,6 +270,7 @@ function computeOverrides(current, base) {
 }
 
 function applyOverrides(base, ov) {
+    const baseIdx = baseIndexByName(base);
     const deleted = new Set(ov.deletedPathologies || []);
     const result = base
         .filter(p => !deleted.has(p.name))
@@ -265,7 +286,15 @@ function applyOverrides(base, ov) {
         let target = byName.get(name);
 
         if (e.custom) {
-            const points = (e.points || []).map(clonePoint);
+            const points = (e.points || []).map(pt => {
+                let b = null;
+                if (pt && pt.ref) {
+                    const list = baseIdx.get(pt.name) || [];
+                    const hit = list.find(x => x.pathology === pt.ref) || list[0];
+                    b = hit ? hit.point : null;
+                }
+                return clonePoint(b || pt);
+            });
             if (target) {
                 // В базе появилась патология с тем же именем — дополняем её своими точками.
                 points.forEach(p => {
@@ -301,6 +330,22 @@ function applyOverrides(base, ov) {
     });
 
     return result;
+}
+
+// Своя патология (программа) — та, которой нет в point.json
+function isCustomPathology(pathology) {
+    if (!pathology) return false;
+    if (!baseLoaded) return String(pathology.name).endsWith('_Locale');
+    return !basePathologies.some(b => b.name === pathology.name);
+}
+
+// Свои программы сверху, дальше всё по алфавиту
+function sortPathologies() {
+    pathologiesData.sort((a, b) => {
+        const ca = isCustomPathology(a), cb = isCustomPathology(b);
+        if (ca !== cb) return ca ? -1 : 1;
+        return a.name.localeCompare(b.name);
+    });
 }
 
 function findPathology(name) {
@@ -361,7 +406,7 @@ function showToast(message) {
     toast.textContent = message;
     toast.style.cssText = `
         position: fixed;
-        bottom: 20px;
+        bottom: 84px;
         left: 50%;
         transform: translateX(-50%);
         background: rgba(0,0,0,0.8);
@@ -438,7 +483,7 @@ async function loadData() {
         pathologiesData = applyOverrides(basePathologies, overrides);
     }
 
-    pathologiesData.sort((a, b) => a.name.localeCompare(b.name));
+    sortPathologies();
     console.log('Патологий:', pathologiesData.length);
 
     afterDataChange();
@@ -446,6 +491,13 @@ async function loadData() {
 
     // ========== ВОССТАНОВЛЕНИЕ ПОСЛЕ ВОЗВРАТА ИЗ ВИЗУАЛИЗАТОРА ==========
     restoreReturnState();
+
+    // Переход из «Световых озёр» по нижней панели: index.html#search и т. п.
+    const hashPage = location.hash.slice(1);
+    if (['search', 'history', 'nozod', 'about'].includes(hashPage)) {
+        document.getElementById(`nav-${hashPage}`)?.click();
+    }
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
 // ========== ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ ПОСЛЕ ВИЗУАЛИЗАТОРА ==========
@@ -776,8 +828,23 @@ function renderAccordion() {
             pointsByArea[area].push({ point, pointIdx });
         });
 
-        const sortedAreas = Object.keys(pointsByArea).sort();
+        const isProgram = isCustomPathology(pathology);
+        const sortedAreas = isProgram ? [] : Object.keys(pointsByArea).sort();
         let pointsHtml = '';
+        if (isProgram) {
+            // Своя программа: точки в заданном порядке, с номером и зоной
+            pointsHtml += `<div class="area-group">`;
+            pathology.point.forEach((point, pointIdx) => {
+                const area = getShortArea(point.dispersion);
+                pointsHtml += `
+                    <div class="point-item" data-search="${escapeHtml(String(point.name).toLowerCase())}">
+                        <span class="point-name" data-path-index="${pathIdx}" data-point-idx="${pointIdx}"><span class="program-num">${pointIdx + 1}.</span> ${escapeHtml(point.name)} <span class="text-muted small">${escapeHtml(area)}</span></span>
+                        <i class="bi bi-pencil-square point-edit" data-path-index="${pathIdx}" data-point-idx="${pointIdx}"></i>
+                    </div>
+                `;
+            });
+            pointsHtml += `</div>`;
+        }
         sortedAreas.forEach(area => {
             pointsHtml += `<div class="area-group"><div class="area-title">${escapeHtml(area)}</div>`;
             pointsByArea[area].forEach(({ point, pointIdx }) => {
@@ -815,7 +882,7 @@ function renderAccordion() {
         accordionItem.innerHTML = `
             <h2 class="accordion-header" id="${headingId}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}">
-                    ${escapeHtml(pathology.name)} (${pathology.point.length})
+                    ${isProgram ? '<i class="bi bi-star-fill program-star" title="Своя программа"></i>' : ''}${escapeHtml(pathology.name)} (${pathology.point.length})
                 </button>
             </h2>
             <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#pathologyAccordion">
@@ -824,6 +891,16 @@ function renderAccordion() {
         `;
 
         const headerButton = accordionItem.querySelector('.accordion-button');
+        if (isProgram) {
+            const editBtn = document.createElement('i');
+            editBtn.className = 'bi bi-pencil-square ms-2 edit-program';
+            editBtn.title = 'Изменить программу';
+            editBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openProgramModal(pathology.name);
+            });
+            headerButton.appendChild(editBtn);
+        }
         headerButton.appendChild(deleteBtn);
 
         pathologyAccordion.appendChild(accordionItem);
@@ -1230,7 +1307,7 @@ document.getElementById('savePointBtn')?.addEventListener('click', () => {
         pathology.point.push(newPoint);
     }
 
-    pathologiesData.sort((a, b) => a.name.localeCompare(b.name));
+    sortPathologies();
     afterDataChange();
     pointModal.hide();
 });
@@ -1273,8 +1350,9 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
         // --- Точки пользователя ---
         const userPoints = [];
         pathologiesData.forEach(pathology => {
+            const wholePathology = isCustomPathology(pathology);
             pathology.point.forEach(point => {
-                if (isLocaleEntry(point.name)) {
+                if (wholePathology || isLocaleEntry(point.name)) {
                     userPoints.push({ pathology: pathology.name, point });
                 }
             });
@@ -1672,7 +1750,7 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
                 const proceed = await showConfirm(confirmMessage);
 
                 if (proceed) {
-                    pathologiesData.sort((a, b) => a.name.localeCompare(b.name));
+                    sortPathologies();
                     pathologiesData.forEach(pathology => {
                         pathology.point.sort((a, b) => a.name.localeCompare(b.name));
                     });

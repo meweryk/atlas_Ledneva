@@ -709,3 +709,36 @@ p, .page-text, .small-text {
 @media (min-width: 992px) {
     .navbar-collapse { flex-grow: 0; }
 }
+
+/* --- Мои программы --- */
+.program-star { color: #d4a017; margin-right: 6px; font-size: 0.85em; }
+.edit-program { padding: 4px; color: #6c757d; cursor: pointer; }
+.edit-program:hover { color: var(--accent); }
+.program-num { display: inline-block; min-width: 1.6em; color: #7a8a7a; font-variant-numeric: tabular-nums; }
+.program-search { position: relative; }
+.program-search > .bi-search {
+    position: absolute; left: 12px; top: 20px; transform: translateY(-50%);
+    color: #7a8a7a; pointer-events: none; z-index: 2;
+}
+.program-search .form-control { padding-left: 36px; min-height: 42px; }
+.program-results {
+    max-height: 260px; overflow-y: auto; margin-top: 4px;
+    border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+}
+.program-result { display: flex; align-items: center; gap: 8px; text-align: left; }
+.program-result .bi { font-size: 1.2rem; color: var(--accent); }
+.program-result.is-added { background: #f3f8ef; }
+.program-list { list-style: none; padding: 0; margin: 0; }
+.program-row {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 4px; border-bottom: 1px solid #edf1e7;
+}
+.program-row-name { flex: 1; min-width: 0; }
+.program-row .btn { min-width: 36px; min-height: 36px; }
+
+/* Модальные окна не должны прятаться под шапкой */
+.navbar, .footer { z-index: 1040; }
+@media (max-width: 575.98px) {
+    .modal-dialog.modal-fullscreen-sm-down { margin: 0; }
+    .modal-fullscreen-sm-down .modal-body { max-height: none; }
+}

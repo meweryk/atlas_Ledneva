@@ -23,6 +23,7 @@
         './js/star.js',
         './js/nozod.js',
         './js/offline.js',
+        './js/programs.js',
         './vendor/bootstrap.min.css',
         './vendor/bootstrap.bundle.min.js',
         './vendor/bootstrap-icons.min.css',
