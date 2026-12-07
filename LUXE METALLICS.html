@@ -25,6 +25,20 @@
     }
 
     .gold-glow { box-shadow: 0 0 25px rgba(212, 175, 55, 0.2); }
+    /* Выбор аудиофайлов на первом экране (как в Optifreq) */
+    .pick-row { display: flex; gap: 8px; align-items: stretch; }
+    .pick-row #btnPlay { flex: 1; }
+    .pick-btn { position: relative; display: flex; align-items: center; justify-content: center; min-width: 52px; padding: 0 14px;
+      border-radius: 12px; cursor: pointer; background: rgba(15, 23, 42, 0.8); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pick-btn:hover { background: rgba(245, 158, 11, 0.15); }
+    .pick-btn svg { width: 22px; height: 22px; }
+    .pick-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+      background: #d33; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; box-sizing: border-box; }
+    .start-list { display: none; margin: 0 0 14px; font-size: 12px; color: #94a3b8; align-items: center; justify-content: space-between; gap: 10px; }
+    .start-list.on { display: flex; }
+    .start-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .start-list button { flex: none; color: #ff9a9a; border: 1px solid rgba(255,154,154,.4); background: transparent; border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+    @media (max-width: 767px) { .pick-row { width: 100%; } }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
@@ -76,14 +90,21 @@
           class="flex-1 bg-slate-900/80 border border-slate-700/60 rounded-xl p-3 text-amber-100 font-mono text-sm focus:outline-none focus:border-amber-500 transition-all resize-none"
         >1558; 1788; 1880; 2058; 2272; 2423; 2726</textarea>
 
-        <button
-          id="btnPlay"
-          class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-semibold px-8 py-3 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-base whitespace-nowrap"
-        >
-          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          Показать и озвучить
-        </button>
+        <div class="pick-row">
+          <button id="btnPickFiles" type="button" class="pick-btn" title="Выбрать аудиофайлы для плейлиста. Если файлы выбраны, «Показать и озвучить» запустит плейлист" aria-label="Выбрать аудиофайлы для плейлиста">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span id="startPlaylistBadge" class="pick-badge" hidden>0</span>
+          </button>
+          <button
+            id="btnPlay"
+            class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-semibold px-8 py-3 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer text-base whitespace-nowrap"
+          >
+            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            Показать и озвучить
+          </button>
+        </div>
       </div>
+      <div id="startPlaylistInfo" class="start-list"><span id="startPlaylistText"></span><button id="btnStartClear" type="button">Очистить</button></div>
 
       <!-- Переключатель режимов яркости (3 варианта) -->
       <div class="flex flex-wrap items-center gap-3 mb-4">
@@ -871,7 +892,24 @@
 
     /* ---------- ПЛЕЙЛИСТ UI ---------- */
 
+    // Строка под кнопкой «Показать и озвучить»: какие файлы выбраны
+    function updateStartPlaylistInfo() {
+      const box = document.getElementById('startPlaylistInfo');
+      const badge = document.getElementById('startPlaylistBadge');
+      const text = document.getElementById('startPlaylistText');
+      if (!box || !badge || !text) return;
+      const n = playlist.length;
+      box.classList.toggle('on', n > 0);
+      badge.hidden = n === 0;
+      badge.textContent = n;
+      if (n > 0) {
+        const names = playlist.slice(0, 2).map(tr => tr.name).join(', ');
+        text.textContent = '🎵 ' + names + (n > 2 ? ' и ещё ' + (n - 2) : '') + ' — запустится плейлист';
+      }
+    }
+
     function updatePlaylistUI() {
+      updateStartPlaylistInfo();
       if (!playlistItems) return;
 
       if (playlist.length === 0) {
@@ -921,7 +959,7 @@
 
     /* ---------- ПЛЕЙЛИСТ: ЛОГИКА ---------- */
 
-    async function addFilesToPlaylist(files) {
+    async function addFilesToPlaylist(files, opts) {
       if (!files || files.length === 0) return;
 
       try {
@@ -943,7 +981,8 @@
 
         updatePlaylistUI();
 
-        if (!wasPlayingFile) {
+        // На первом экране файлы только добавляются; играть начнут по кнопке
+        if (!wasPlayingFile && !(opts && opts.autoplay === false)) {
           await playTrackFromPlaylist(firstNewIndex);
         }
       } catch (err) {
@@ -1599,7 +1638,8 @@
     audioFileInput.addEventListener('change', (e) => {
       const files = Array.from(e.target.files || []);
       if (files.length > 0) {
-        addFilesToPlaylist(files);
+        const inShow = !fullscreenOverlay.classList.contains('opacity-0');
+        addFilesToPlaylist(files, { autoplay: inShow });
       }
       e.target.value = '';
     });
@@ -1635,7 +1675,12 @@
       }
     });
 
-    btnPlay.addEventListener('click', () => launchShow('text'));
+    btnPlay.addEventListener('click', () => {
+      if (playlist.length > 0) playTrackFromPlaylist(0);   // выбраны файлы — играет плейлист
+      else launchShow('text');                              // нет файлов — частоты
+    });
+    document.getElementById('btnPickFiles').addEventListener('click', () => audioFileInput.click());
+    document.getElementById('btnStartClear').addEventListener('click', () => clearPlaylist());
     btnBack.addEventListener('click', exitShow);
     btnStop.addEventListener('click', togglePlayPause);
     btnToggleSound.addEventListener('click', toggleMute);
