@@ -742,3 +742,130 @@ p, .page-text, .small-text {
     .modal-dialog.modal-fullscreen-sm-down { margin: 0; }
     .modal-fullscreen-sm-down .modal-body { max-height: none; }
 }
+
+/* --- Разделы главного списка (КР, ОП, ОДых…) --- */
+#pathologyAccordion { display: flex; flex-direction: column; gap: 10px; }
+.path-section {
+    --sec: #3f8a3f;
+    background: #fff;
+    border: 1px solid #e2e8d8;
+    border-left: 4px solid var(--sec);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(40, 60, 30, 0.06);
+    overflow: hidden;
+}
+.section-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: none;
+    background: color-mix(in srgb, var(--sec) 7%, #fff);
+    color: var(--text-dark);
+    text-align: left;
+    font-weight: 600;
+    font-size: 1rem;
+}
+.section-header:hover { background: color-mix(in srgb, var(--sec) 12%, #fff); }
+.section-header:focus-visible { outline: 2px solid var(--sec); outline-offset: -2px; }
+.section-icon {
+    flex: 0 0 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sec);
+    color: #fff;
+    font-size: 1rem;
+}
+.section-title { flex: 1 1 auto; min-width: 0; }
+.section-count {
+    flex: 0 0 auto;
+    min-width: 28px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sec) 15%, #fff);
+    color: color-mix(in srgb, var(--sec) 80%, #000);
+    font-size: 0.8rem;
+    text-align: center;
+}
+.section-chevron { flex: 0 0 auto; color: #7a8a7a; transition: transform 0.2s; }
+.section-header:not(.collapsed) .section-chevron { transform: rotate(180deg); }
+.section-body {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: color-mix(in srgb, var(--sec) 3%, #fbfcf8);
+    border-top: 1px solid #edf1e6;
+}
+
+/* Патология: отдельная плашка, действия в одном столбце справа */
+#pathologyAccordion .path-item {
+    background: #fff;
+    border: 1px solid #e4ead9;
+    border-radius: 9px;
+    overflow: hidden;
+}
+#pathologyAccordion .path-item:last-child { border-bottom: 1px solid #e4ead9; }
+.path-header { display: flex; align-items: stretch; margin: 0; }
+#pathologyAccordion .path-header .accordion-button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    gap: 8px;
+    border-radius: 0;
+}
+#pathologyAccordion .path-item:has(.accordion-collapse.show) {
+    border-color: color-mix(in srgb, var(--sec) 45%, #e4ead9);
+}
+#pathologyAccordion .path-header .accordion-button:not(.collapsed) {
+    background: color-mix(in srgb, var(--sec) 10%, #fff);
+    color: color-mix(in srgb, var(--sec) 75%, #000);
+}
+.path-title { flex: 1 1 auto; min-width: 0; }
+.path-count {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+    color: #7a8a7a;
+    background: #f1f4ec;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-weight: 500;
+}
+.path-actions {
+    flex: 0 0 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px 0 12px;
+    margin-left: 4px;
+    border-left: 1px solid #edf1e6;
+}
+.path-actions .action-spacer { width: 22px; }
+.path-actions .delete-pathology,
+.path-actions .edit-program {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    padding: 0;
+    cursor: pointer;
+    font-size: 1rem;
+}
+.path-actions .delete-pathology { color: #c0574f; }
+.path-actions .delete-pathology:hover { background: #fbe9e7; color: #a33; }
+.path-actions .edit-program:hover { background: var(--accent-soft); }
+#pathologyAccordion .path-item .accordion-body { padding: 8px 12px 10px; border-top: 1px solid #f0f3ea; }
+
+@media (max-width: 575.98px) {
+    .section-header { padding: 11px 12px; gap: 10px; font-size: 0.97rem; }
+    .section-icon { flex-basis: 30px; height: 30px; font-size: 0.9rem; }
+    .section-body { padding: 6px; }
+    .path-actions { flex-basis: 70px; padding: 0 8px 0 10px; }
+}
