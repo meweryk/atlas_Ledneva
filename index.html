@@ -8,8 +8,12 @@
     <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
     <link rel="stylesheet" href="css/style.css">
     <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./pictures/icon-192.png">
     <link rel="apple-touch-icon" href="./pictures/icon-192.png">
-    <meta name="theme-color" content="#f5f0e6">
+    <meta name="theme-color" content="#e8f5e9">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Атлас">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg sticky-top">
@@ -27,6 +31,16 @@
                         <i class="bi bi-arrow-repeat" style="font-size: 1.2rem;"></i>
                     </button>
                 </div>
+            </div>
+
+            <!-- Статус офлайна и установка -->
+            <div class="d-flex align-items-center gap-2 ms-auto me-lg-3 status-bar">
+                <button type="button" class="status-chip" id="offlineStatus" title="Готовность к работе без интернета">
+                    <i class="bi bi-cloud-arrow-down"></i><span class="status-text">Офлайн…</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-success d-none" id="installBtn" title="Установить приложение">
+                    <i class="bi bi-download"></i><span class="d-none d-sm-inline"> Установить</span>
+                </button>
             </div>
 
             <!-- Гамбургер и меню -->
@@ -51,7 +65,13 @@
         <!-- Главная страница -->
         <div id="mainPage">
             <h1 class="page-title" id="mainPageTitle">Добро пожаловать в Атлас</h1>
-            <div class="d-flex gap-2 mb-3">
+            <div class="quick-search mb-2">
+                <i class="bi bi-search"></i>
+                <input type="search" class="form-control" id="mainSearchInput"
+                       placeholder="Найти патологию или точку (E36, Цзу-сань-ли…)"
+                       autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3 toolbar">
                 <button class="btn btn-sm btn-outline-secondary" id="btn-add-point" title="Добавить точку">
                     <i class="bi bi-plus-circle"></i> точка
                 </button>
@@ -62,6 +82,16 @@
                     <i class="bi bi-upload"></i> CSV
                 </button>
                 <input type="file" id="import-file" accept=".csv" style="display: none;">
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Резервная копия всех данных">
+                        <i class="bi bi-shield-check"></i> Копия
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><button class="dropdown-item" type="button" id="btn-backup-save"><i class="bi bi-save"></i> Сохранить все данные в файл</button></li>
+                        <li><button class="dropdown-item" type="button" id="btn-backup-restore"><i class="bi bi-arrow-counterclockwise"></i> Восстановить из файла</button></li>
+                    </ul>
+                </div>
+                <input type="file" id="backup-file" accept=".json,application/json" style="display: none;">
             </div>
             <div class="accordion accordion-scroll mb-4" id="pathologyAccordion"></div>
         </div>
@@ -536,10 +566,26 @@
         </div>
     </footer>
 
+    <!-- Нижняя панель вкладок (смартфон) -->
+    <nav class="bottom-tabs d-lg-none" aria-label="Разделы">
+        <button type="button" class="bottom-tab active" data-nav="home"><i class="bi bi-house"></i><span>Главная</span></button>
+        <button type="button" class="bottom-tab" data-nav="search"><i class="bi bi-search"></i><span>Поиск</span></button>
+        <button type="button" class="bottom-tab" data-nav="history"><i class="bi bi-clock-history"></i><span>История</span></button>
+        <button type="button" class="bottom-tab" data-nav="nozod"><i class="bi bi-soundwave"></i><span>Нозод</span></button>
+        <div class="dropup bottom-tab-more">
+            <button type="button" class="bottom-tab" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i><span>Ещё</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="./LUXE METALLICS.html"><i class="bi bi-stars"></i> Световые озёра</a></li>
+                <li><button class="dropdown-item" type="button" data-nav="about"><i class="bi bi-info-circle"></i> О программе</button></li>
+            </ul>
+        </div>
+    </nav>
+
     <script src="vendor/bootstrap.bundle.min.js"></script>
     <script src="./js/atlas-ui.js"></script>
     <script src="./js/app.js"></script>
     <script src="./js/nozod.js"></script>
+    <script src="./js/offline.js"></script>
     <script>
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {

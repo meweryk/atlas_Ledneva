@@ -511,6 +511,7 @@ function revealReturnedNozod(state) {
 // ========== ІНШІ ФУНКЦІЇ ==========
 function afterDataChange() {
     renderAccordion();
+    applyMainFilter();
     fillPathologyDatalist();
     saveToLocalStorage();
 }
@@ -528,6 +529,8 @@ function showPage(page) {
     historyPage.style.display = 'none';
     aboutPage.style.display = 'none';
     if (nozodPage) nozodPage.style.display = 'none';
+
+    syncBottomTabs(page);
 
     if (page !== 'nozod' && window.Nozod && window.Nozod.stopAll) {
         window.Nozod.stopAll();
@@ -646,6 +649,91 @@ function initNavigation() {
     }
 }
 
+// ========== БЫСТРЫЙ ПОИСК НА ГЛАВНОЙ ==========
+// Фильтрует патологии по названию и по точкам (код или название точки).
+// Если совпали только точки, патология раскрывается автоматически.
+function applyMainFilter() {
+    const input = document.getElementById('mainSearchInput');
+    if (!input || !pathologyAccordion) return;
+    const q = input.value.trim().toLowerCase();
+    let visibleCount = 0;
+
+    pathologyAccordion.querySelectorAll('.accordion-item').forEach(item => {
+        const collapseEl = item.querySelector('.accordion-collapse');
+        const button = item.querySelector('.accordion-button');
+        const points = item.querySelectorAll('.point-item');
+
+        if (!q) {
+            item.hidden = false;
+            points.forEach(p => { p.hidden = false; });
+            item.querySelectorAll('.area-group').forEach(g => { g.hidden = false; });
+            if (collapseEl && collapseEl.dataset.autoOpen) {
+                collapseEl.classList.remove('show');
+                button?.classList.add('collapsed');
+                delete collapseEl.dataset.autoOpen;
+            }
+            visibleCount++;
+            return;
+        }
+
+        const nameMatch = (item.dataset.pathology || '').includes(q);
+        let pointMatches = 0;
+        points.forEach(p => {
+            const m = (p.dataset.search || '').includes(q);
+            if (m) pointMatches++;
+            p.hidden = !(m || nameMatch);
+        });
+        item.querySelectorAll('.area-group').forEach(g => {
+            g.hidden = !g.querySelector('.point-item:not([hidden])');
+        });
+        item.hidden = !(nameMatch || pointMatches);
+        if (!item.hidden) visibleCount++;
+
+        if (collapseEl) {
+            if (pointMatches && !nameMatch) {
+                if (!collapseEl.classList.contains('show')) {
+                    collapseEl.classList.add('show');
+                    button?.classList.remove('collapsed');
+                    collapseEl.dataset.autoOpen = '1';
+                }
+            } else if (collapseEl.dataset.autoOpen) {
+                collapseEl.classList.remove('show');
+                button?.classList.add('collapsed');
+                delete collapseEl.dataset.autoOpen;
+            }
+        }
+    });
+
+    let empty = document.getElementById('mainSearchEmpty');
+    if (!empty) {
+        empty = document.createElement('div');
+        empty.id = 'mainSearchEmpty';
+        empty.className = 'text-muted small p-2';
+        empty.textContent = 'Ничего не найдено';
+        pathologyAccordion.after(empty);
+    }
+    empty.hidden = visibleCount > 0;
+}
+
+document.getElementById('mainSearchInput')?.addEventListener('input', applyMainFilter);
+
+// Нижняя панель вкладок на смартфоне повторяет пункты верхнего меню.
+document.querySelectorAll('.bottom-tabs [data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const link = document.getElementById(`nav-${btn.dataset.nav}`);
+        if (link) link.click();
+        const main = document.querySelector('main');
+        if (main) main.scrollTop = 0;
+    });
+});
+
+function syncBottomTabs(page) {
+    const id = page === 'main' ? 'home' : page;
+    document.querySelectorAll('.bottom-tabs .bottom-tab[data-nav]').forEach(b => {
+        b.classList.toggle('active', b.dataset.nav === id);
+    });
+}
+
 function setActiveNav(activeId) {
     const navLinks = ['home', 'pathologies', 'points', 'search', 'about', 'history', 'nozod', 'vizar'];
     navLinks.forEach(id => {
@@ -691,15 +779,16 @@ function renderAccordion() {
         const sortedAreas = Object.keys(pointsByArea).sort();
         let pointsHtml = '';
         sortedAreas.forEach(area => {
-            pointsHtml += `<div class="mt-2"><strong>${escapeHtml(area)}:</strong></div>`;
+            pointsHtml += `<div class="area-group"><div class="area-title">${escapeHtml(area)}</div>`;
             pointsByArea[area].forEach(({ point, pointIdx }) => {
                 pointsHtml += `
-                    <div class="point-item">
+                    <div class="point-item" data-search="${escapeHtml(String(point.name).toLowerCase())}">
                         <span class="point-name" data-path-index="${pathIdx}" data-point-idx="${pointIdx}">• ${escapeHtml(point.name)}</span>
                         <i class="bi bi-pencil-square point-edit" data-path-index="${pathIdx}" data-point-idx="${pointIdx}"></i>
                     </div>
                 `;
             });
+            pointsHtml += `</div>`;
         });
 
         const deleteBtn = document.createElement('i');
@@ -722,6 +811,7 @@ function renderAccordion() {
 
         const accordionItem = document.createElement('div');
         accordionItem.className = 'accordion-item';
+        accordionItem.dataset.pathology = pathology.name.toLowerCase();
         accordionItem.innerHTML = `
             <h2 class="accordion-header" id="${headingId}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}">
