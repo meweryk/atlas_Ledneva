@@ -667,9 +667,12 @@
             }
 
             // Перезагрузка один раз после того, как новый SW встал под контроль
+            // При самой первой установке перезагружать страницу не нужно
+            // (иначе теряется открытый раздел), только при обновлении версии.
+            const hadController = !!navigator.serviceWorker.controller;
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (refreshing) return;
+                if (!hadController || refreshing) return;
                 refreshing = true;
                 window.location.reload();
             });

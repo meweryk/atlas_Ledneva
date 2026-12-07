@@ -491,6 +491,13 @@ async function loadData() {
 
     // ========== ВОССТАНОВЛЕНИЕ ПОСЛЕ ВОЗВРАТА ИЗ ВИЗУАЛИЗАТОРА ==========
     restoreReturnState();
+
+    // Переход из «Световых озёр» по нижней панели: index.html#search и т. п.
+    const hashPage = location.hash.slice(1);
+    if (['search', 'history', 'nozod', 'about'].includes(hashPage)) {
+        document.getElementById(`nav-${hashPage}`)?.click();
+    }
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
 // ========== ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ ПОСЛЕ ВИЗУАЛИЗАТОРА ==========

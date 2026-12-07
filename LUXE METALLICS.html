@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Акустическо-Оптический Синтезатор</title>
   <link rel="stylesheet" href="vendor/tailwind.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#090a0f">
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;600&display=swap');
 
@@ -40,6 +43,44 @@
     .start-list button { flex: none; color: #ff9a9a; border: 1px solid rgba(255,154,154,.4); background: transparent; border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
     @media (max-width: 767px) { .pick-row { width: 100%; } }
 
+    /* Нижняя панель разделов Атласа (на экране показа не видна) */
+    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+    .atlas-tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      display: flex; justify-content: center;
+      background: rgba(12, 13, 20, 0.96); border-top: 1px solid rgba(255,255,255,0.08);
+      padding-bottom: env(safe-area-inset-bottom);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .atlas-tabs a {
+      flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+      padding: 6px 0 5px; min-height: 52px; color: #94a3b8; font-size: 0.7rem; text-decoration: none;
+    }
+    .atlas-tabs a i { font-size: 1.25rem; line-height: 1; }
+    .atlas-tabs a.active { color: #fbbf24; font-weight: 600; }
+    /* Кнопки экрана показа — одним рядом внизу */
+    #overlayControls {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 60%, transparent);
+      padding: 28px 12px calc(12px + env(safe-area-inset-bottom));
+    }
+    #overlayControls .controls-row {
+      display: flex; flex-wrap: nowrap; align-items: center; justify-content: safe center; gap: 8px;
+      overflow-x: auto; scrollbar-width: none;
+    }
+    #overlayControls .controls-row::-webkit-scrollbar { display: none; }
+    #overlayControls .controls-row > button { flex: none; }
+    @media (max-width: 480px) {
+      #overlayControls .controls-row { gap: 6px; }
+      #overlayControls .controls-row > button.rounded-full { padding: 8px; }
+    }
+    #btnBack { color: rgba(255,255,255,0.75); padding: 8px; border-radius: 9999px; background: transparent; border: none; cursor: pointer; }
+    #btnBack:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    #btnBack svg { width: 22px; height: 22px; }
+    #playlistPanel { top: auto !important; bottom: 100%; margin-top: 0 !important; margin-bottom: 8px; }
+    #infoDrawer { margin-top: calc(16px + env(safe-area-inset-top)); }
+    /* Высота списка частот постоянная: под 6 пиков (микрофон и файл), не прыгает */
+    #activeSwatches { height: 15.5rem; max-height: none !important; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
     ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
@@ -172,14 +213,26 @@
     </div>
   </main>
 
+  <!-- Разделы Атласа -->
+  <nav class="atlas-tabs" aria-label="Разделы">
+    <a href="./index.html#home"><i class="bi bi-house"></i><span>Главная</span></a>
+    <a href="./index.html#search"><i class="bi bi-search"></i><span>Поиск</span></a>
+    <a href="./index.html#history"><i class="bi bi-clock-history"></i><span>История</span></a>
+    <a href="./index.html#nozod"><i class="bi bi-soundwave"></i><span>Нозод</span></a>
+    <a href="#" class="active" aria-current="page"><i class="bi bi-stars"></i><span>Озёра</span></a>
+  </nav>
+
   <!-- FULLSCREEN DISPLAY OVERLAY -->
   <div id="fullscreen-overlay" class="fixed inset-0 z-50 opacity-0 pointer-events-none transition-opacity duration-500 flex flex-col justify-between">
     <canvas id="fluidCanvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
 
-    <!-- TOP HEADER CONTAINER -->
-    <div class="relative z-20 w-full bg-gradient-to-b from-black/90 via-black/50 to-transparent">
-      <div class="p-4 md:p-6 flex justify-between items-start">
-        <div class="flex items-center gap-2 md:gap-3 flex-wrap">
+    <!-- ПАНЕЛЬ УПРАВЛЕНИЯ (внизу, один ряд) -->
+    <div id="overlayControls">
+      <div>
+        <div class="controls-row">
+          <button id="btnBack" type="button" title="Назад" aria-label="Назад">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
           <button
             id="btnToggleInfo"
             title="Информационная панель"
@@ -245,23 +298,7 @@
           </button>
         </div>
 
-        <div class="flex flex-col gap-2 items-end">
-          <button
-            id="btnBack"
-            class="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/30 px-5 py-2 rounded-full font-medium text-sm transition hover:scale-105 shadow-xl flex items-center justify-center gap-2 cursor-pointer w-full"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Вернуться
-          </button>
 
-          <button
-            onclick="goBackToAtlas()"
-            class="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/30 px-5 py-2 rounded-full font-medium text-sm transition hover:scale-105 shadow-xl flex items-center justify-center gap-2 cursor-pointer w-full"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Атлас
-          </button>
-        </div>
       </div>
 
       <!-- ПАНЕЛЬ ПЛЕЙЛИСТА -->
@@ -1681,7 +1718,13 @@
     });
     document.getElementById('btnPickFiles').addEventListener('click', () => audioFileInput.click());
     document.getElementById('btnStartClear').addEventListener('click', () => clearPlaylist());
-    btnBack.addEventListener('click', exitShow);
+    // Открыто из Атласа с автозапуском — «назад» возвращает в Атлас,
+    // иначе — на первый экран синтезатора.
+    const launchedFromAtlas = new URLSearchParams(location.search).get('autoPlay') === '1';
+    btnBack.addEventListener('click', () => {
+      if (launchedFromAtlas && typeof goBackToAtlas === 'function') goBackToAtlas();
+      else exitShow();
+    });
     btnStop.addEventListener('click', togglePlayPause);
     btnToggleSound.addEventListener('click', toggleMute);
     btnToggleInfo.addEventListener('click', toggleInfoDrawer);
