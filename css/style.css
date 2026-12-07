@@ -1003,34 +1003,41 @@ body { background-color: var(--bg); color: var(--text-dark); }
 /* Отступ между разделами главной — около 1 мм */
 #pathologyAccordion { gap: 4px; }
 
-/* Секундомер: круглая кнопка внизу справа (над нижней панелью на телефоне) */
-.timer-fab {
+/* Секундомер: две небольшие кнопки по центру над нижней панелью */
+.timer-controls {
     position: fixed;
-    right: 14px;
-    bottom: calc(66px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(60px + env(safe-area-inset-bottom));
     z-index: 1030;
-    width: 54px;
-    height: 54px;
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 8px rgba(20, 40, 28, 0.18);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.timer-btn {
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     border: none;
     background: var(--accent);
     color: #fff;
-    font-size: 1.7rem;
+    font-size: 1.25rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     transition: transform 0.1s, background-color 0.2s;
 }
-.timer-fab:active { transform: scale(0.93); }
-.timer-fab.is-running { background: #c0392b; animation: timer-pulse 1.6s ease-in-out infinite; }
-@keyframes timer-pulse {
-    0%, 100% { box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35), 0 0 0 0 rgba(192, 57, 43, 0.45); }
-    50% { box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35), 0 0 0 10px rgba(192, 57, 43, 0); }
-}
-@media (min-width: 992px) { .timer-fab { bottom: 48px; right: 24px; } }
-.timer-display { cursor: pointer; user-select: none; }
+.timer-btn:active { transform: scale(0.92); }
+.timer-btn.is-running { background: #c0392b; }
+.timer-btn-reset { background: #fff; color: var(--accent); border: 1px solid var(--border); font-size: 1.1rem; }
+@media (min-width: 992px) { .timer-controls { bottom: 40px; } }
 /* последние элементы списка не прячутся под кнопкой */
-main { padding-bottom: 72px; }
+main { padding-bottom: 56px; }
