@@ -999,3 +999,38 @@ body { background-color: var(--bg); color: var(--text-dark); }
 }
 .toolbar #btn-add-program { border-color: var(--accent); font-weight: 600; }
 .toolbar .btn i { margin-right: 2px; }
+
+/* Отступ между разделами главной — около 1 мм */
+#pathologyAccordion { gap: 4px; }
+
+/* Секундомер: круглая кнопка внизу справа (над нижней панелью на телефоне) */
+.timer-fab {
+    position: fixed;
+    right: 14px;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    z-index: 1030;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.7rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.1s, background-color 0.2s;
+}
+.timer-fab:active { transform: scale(0.93); }
+.timer-fab.is-running { background: #c0392b; animation: timer-pulse 1.6s ease-in-out infinite; }
+@keyframes timer-pulse {
+    0%, 100% { box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35), 0 0 0 0 rgba(192, 57, 43, 0.45); }
+    50% { box-shadow: 0 3px 10px rgba(20, 40, 28, 0.35), 0 0 0 10px rgba(192, 57, 43, 0); }
+}
+@media (min-width: 992px) { .timer-fab { bottom: 48px; right: 24px; } }
+.timer-display { cursor: pointer; user-select: none; }
+/* последние элементы списка не прячутся под кнопкой */
+main { padding-bottom: 72px; }

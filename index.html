@@ -102,13 +102,7 @@
                 <a class="navbar-brand" href="#">Атлас</a>
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
-                    <span class="timer-display" id="timerDisplay">00:00</span>
-                    <button class="btn btn-sm p-0 border-0" id="timerStartPause" title="Старт/Пауза" style="background: transparent; color: #2f6f55;">
-                        <i class="bi bi-play-circle-fill" style="font-size: 1.2rem;"></i>
-                    </button>
-                    <button class="btn btn-sm p-0 border-0" id="timerReset" title="Сброс" style="background: transparent; color: #2f6f55;">
-                        <i class="bi bi-arrow-repeat" style="font-size: 1.2rem;"></i>
-                    </button>
+                    <span class="timer-display" id="timerDisplay" title="Двойной тап — сброс">00:00</span>
                 </div>
             </div>
 
@@ -275,7 +269,7 @@
                 <li>При клике на название точки открывается карточка с подробным описанием и изображением.</li>
                 <li>Кнопка «+ Точка» добавляет новую точку, карандаш рядом с точкой — редактирует существующую.</li>
                 <li>Кнопка «+ Программа» собирает свою программу из точек базы: название, поиск точек по коду или названию, порядок точек.</li>
-                <li>Секундомер помогает контролировать время воздействия на точку.</li>
+                <li><strong>Секундомер</strong> помогает контролировать время воздействия на точку. Время видно вверху экрана, а круглая кнопка внизу справа управляет им: <strong>тап</strong> — старт / пауза, <strong>двойной тап</strong> — сброс на 00:00 (двойной тап по цифрам вверху тоже сбрасывает).</li>
                 <li>Для каждой точки в карточке предусмотрены поля <strong>«Эледия»</strong> и <strong>«Фолль»</strong> — показания приборов до воздействия.</li>
                 <li>Значение поля «Фолль» автоматически окрашивается по шкале КИП (0–100):
                     <ul>
@@ -557,6 +551,11 @@
                         <input type="text" class="form-control" id="programName" maxlength="120"
                                placeholder="Например: Бессонница — мой курс" autocomplete="off">
 
+                        <label class="form-label fw-semibold mt-3" for="programSection">Раздел</label>
+                        <select class="form-select" id="programSection"></select>
+                        <input type="text" class="form-control mt-2" id="programSectionNew" maxlength="60"
+                               placeholder="Название нового раздела, например: Мои курсы" autocomplete="off" hidden>
+
                         <label class="form-label fw-semibold mt-3" for="programPointSearch">Добавить точку</label>
                         <div class="program-search">
                             <i class="bi bi-search"></i>
@@ -641,6 +640,10 @@
     </footer>
 
     <!-- Нижняя панель вкладок (смартфон) -->
+    <!-- Секундомер: тап — старт/пауза, двойной тап — сброс -->
+    <button type="button" class="timer-fab" id="timerStartPause" title="Секундомер: тап — старт/пауза, двойной тап — сброс" aria-label="Секундомер: старт или пауза">
+        <i class="bi bi-play-fill"></i>
+    </button>
     <nav class="bottom-tabs d-lg-none" aria-label="Разделы">
         <button type="button" class="bottom-tab active" data-nav="home"><i class="bi bi-house"></i><span>Главная</span></button>
         <button type="button" class="bottom-tab" data-nav="search"><i class="bi bi-search"></i><span>Поиск</span></button>
