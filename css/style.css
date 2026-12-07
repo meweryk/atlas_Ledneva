@@ -1041,3 +1041,16 @@ body { background-color: var(--bg); color: var(--text-dark); }
 @media (min-width: 992px) { .timer-controls { bottom: 40px; } }
 /* последние элементы списка не прячутся под кнопкой */
 main { padding-bottom: 56px; }
+
+/* Нижняя панель на телефоне закреплена у нижнего края экрана (fixed),
+   чтобы не зависеть от расчёта высоты страницы после обновления/перезагрузки */
+@media (max-width: 991.98px) {
+    .bottom-tabs {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+    }
+    main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+    .timer-controls { bottom: calc(60px + env(safe-area-inset-bottom)); }
+}

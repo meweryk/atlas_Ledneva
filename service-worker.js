@@ -166,8 +166,10 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(STATIC_CACHE_NAME)
         .then(cache => Promise.all(
+            // cache: 'reload' — берём файлы прямо с сервера, минуя HTTP-кеш браузера,
+            // иначе в новую версию могли попасть старые файлы (смесь версий после обновления)
             STATIC_URLS.map(url =>
-                cache.add(url).catch(err => {
+                cache.add(new Request(url, { cache: 'reload' })).catch(err => {
                     console.warn('[SW Atlas] Не закеширован:', url, '—', err.message);
                 })
             )
