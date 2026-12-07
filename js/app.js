@@ -835,7 +835,7 @@ function fillPathologyDatalist() {
 // Порядок = порядок показа. prefixes — сокращение в начале названия патологии («Кр - ...»).
 const PATHOLOGY_SECTIONS = [
     { key: 'programs', title: 'Мои программы',              icon: 'star-fill',        color: '#b8901c' },
-    { key: 'general',  title: 'Общеукрепляющие',            icon: 'shield-plus',      color: '#3f8a3f' },
+    { key: 'general',  title: 'Общеукрепляющие',            icon: 'shield-plus',      color: '#3f8a3f', prefixes: ['общеукрепляющие'] },
     { key: 'kr',       title: 'Кровеносная система',        icon: 'heart-pulse',      color: '#b5473f', prefixes: ['кр'] },
     { key: 'odyh',     title: 'Органы дыхания',             icon: 'lungs',            color: '#3a78ad', prefixes: ['одых'] },
     { key: 'op',       title: 'Органы пищеварения',         icon: 'capsule',          color: '#c27a26', prefixes: ['оп'] },
@@ -871,7 +871,7 @@ function classifyPathology(pathology) {
             return { key: sec.key, short: short.charAt(0).toUpperCase() + short.slice(1) };
         }
     }
-    if (/^общеукреп/i.test(name)) return { key: 'general', short: name };
+    if (/^общеукреп/i.test(name)) return { key: 'general', short: name.charAt(0).toUpperCase() + name.slice(1) };
     return { key: 'other', short: name };
 }
 
@@ -2087,10 +2087,10 @@ document.getElementById('clearCommonPointsBtn')?.addEventListener('click', () =>
 });
 
 // ========== Секундомер ==========
-// Кнопка внизу справа: тап — старт/пауза, двойной тап — сброс.
-// Двойной тап по цифрам вверху тоже сбрасывает.
+// Две небольшие кнопки по центру над нижней панелью: старт/пауза и сброс.
 const timerDisplay = document.getElementById('timerDisplay');
 const timerStartPauseBtn = document.getElementById('timerStartPause');
+const timerResetBtn = document.getElementById('timerReset');
 
 let timerInterval = null;
 let timerSeconds = 0;
@@ -2134,36 +2134,10 @@ function resetTimer() {
     timerSeconds = 0;
     updateTimerDisplay();
     syncTimerButton();
-    if (typeof showToast === 'function') showToast('Секундомер сброшен');
 }
 
-// Один тап ждёт 260 мс: если за это время был второй тап — это сброс
-const DOUBLE_TAP_MS = 260;
-let timerTapTimeout = null;
-function onTimerTap() {
-    if (timerTapTimeout) {
-        clearTimeout(timerTapTimeout);
-        timerTapTimeout = null;
-        resetTimer();
-        return;
-    }
-    timerTapTimeout = setTimeout(() => {
-        timerTapTimeout = null;
-        toggleTimer();
-    }, DOUBLE_TAP_MS);
-}
-
-if (timerStartPauseBtn) {
-    timerStartPauseBtn.addEventListener('click', onTimerTap);
-    timerStartPauseBtn.addEventListener('dblclick', e => e.preventDefault());
-}
-if (timerDisplay) {
-    let lastTap = 0;
-    timerDisplay.addEventListener('click', () => {
-        const now = Date.now();
-        if (now - lastTap < 350) { resetTimer(); lastTap = 0; } else lastTap = now;
-    });
-}
+timerStartPauseBtn?.addEventListener('click', toggleTimer);
+timerResetBtn?.addEventListener('click', resetTimer);
 updateTimerDisplay();
 syncTimerButton();
 

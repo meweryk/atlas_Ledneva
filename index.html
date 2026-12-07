@@ -102,7 +102,7 @@
                 <a class="navbar-brand" href="#">Атлас</a>
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
-                    <span class="timer-display" id="timerDisplay" title="Двойной тап — сброс">00:00</span>
+                    <span class="timer-display" id="timerDisplay">00:00</span>
                 </div>
             </div>
 
@@ -269,7 +269,7 @@
                 <li>При клике на название точки открывается карточка с подробным описанием и изображением.</li>
                 <li>Кнопка «+ Точка» добавляет новую точку, карандаш рядом с точкой — редактирует существующую.</li>
                 <li>Кнопка «+ Программа» собирает свою программу из точек базы: название, поиск точек по коду или названию, порядок точек.</li>
-                <li><strong>Секундомер</strong> помогает контролировать время воздействия на точку. Время видно вверху экрана, а круглая кнопка внизу справа управляет им: <strong>тап</strong> — старт / пауза, <strong>двойной тап</strong> — сброс на 00:00 (двойной тап по цифрам вверху тоже сбрасывает).</li>
+                <li><strong>Секундомер</strong> помогает контролировать время воздействия на точку. Время видно вверху экрана, а две небольшие кнопки по центру над нижней панелью управляют им: ▶ — старт / пауза, ↺ — сброс на 00:00.</li>
                 <li>Для каждой точки в карточке предусмотрены поля <strong>«Эледия»</strong> и <strong>«Фолль»</strong> — показания приборов до воздействия.</li>
                 <li>Значение поля «Фолль» автоматически окрашивается по шкале КИП (0–100):
                     <ul>
@@ -640,10 +640,15 @@
     </footer>
 
     <!-- Нижняя панель вкладок (смартфон) -->
-    <!-- Секундомер: тап — старт/пауза, двойной тап — сброс -->
-    <button type="button" class="timer-fab" id="timerStartPause" title="Секундомер: тап — старт/пауза, двойной тап — сброс" aria-label="Секундомер: старт или пауза">
-        <i class="bi bi-play-fill"></i>
-    </button>
+    <!-- Секундомер: две кнопки по центру над нижней панелью -->
+    <div class="timer-controls" role="group" aria-label="Секундомер">
+        <button type="button" class="timer-btn" id="timerStartPause" title="Секундомер: старт / пауза" aria-label="Секундомер: старт">
+            <i class="bi bi-play-fill"></i>
+        </button>
+        <button type="button" class="timer-btn timer-btn-reset" id="timerReset" title="Секундомер: сброс" aria-label="Секундомер: сброс">
+            <i class="bi bi-arrow-counterclockwise"></i>
+        </button>
+    </div>
     <nav class="bottom-tabs d-lg-none" aria-label="Разделы">
         <button type="button" class="bottom-tab active" data-nav="home"><i class="bi bi-house"></i><span>Главная</span></button>
         <button type="button" class="bottom-tab" data-nav="search"><i class="bi bi-search"></i><span>Поиск</span></button>
