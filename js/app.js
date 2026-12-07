@@ -68,6 +68,24 @@ class AppStorage {
     this.setItem('atlas_data', JSON.stringify(data));
   }
 
+  // Пользовательские правки базы точек (добавленные, изменённые и удалённые
+  // точки и патологии). Сама база всегда берётся из свежего point.json.
+  loadOverrides() {
+    const stored = this.getItem('atlas_overrides');
+    if (!stored) return null;
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed && typeof parsed === 'object' && parsed.v === 2) return parsed;
+    } catch (e) {
+      console.error('Ошибка разбора atlas_overrides', e);
+    }
+    return null;
+  }
+
+  saveOverrides(overrides) {
+    this.setItem('atlas_overrides', JSON.stringify(overrides));
+  }
+
   loadHistory() {
     const stored = this.getItem('atlas_history');
     if (stored) {
@@ -130,7 +148,194 @@ function showConfirm(message) {
 
 // ========== РОБОТА З LOCALSTORAGE ==========
 function saveToLocalStorage() {
-    appStorage.saveAtlasData(pathologiesData);
+    // Пока база не загружена, сохранять нечего: иначе все базовые точки
+    // запишутся как «удалённые пользователем».
+    if (!baseLoaded) return;
+    try {
+        appStorage.saveOverrides(computeOverrides(pathologiesData, basePathologies));
+    } catch (e) {
+        console.error('Не удалось сохранить правки', e);
+        alert('Не удалось сохранить изменения (хранилище браузера переполнено?)');
+    }
+}
+
+// ========== БАЗА + ПОЛЬЗОВАТЕЛЬСКИЕ ПРАВКИ ==========
+// basePathologies — свежий point.json. В localStorage хранятся только
+// отличия от него, поэтому обновления базы сразу видны всем пользователям.
+let basePathologies = [];
+let baseLoaded = false;
+
+function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// Код точки — часть имени до первого «/», без регистра: «E36 / ST36 Цзу-сань-ли» → «e36».
+function pointCode(name) {
+    return String(name || '').split('/')[0].trim().toLowerCase();
+}
+
+// Поиск точки по точному имени, а если не найдено — по коду
+// (имена в базе могут уточняться, а история и ссылки хранят старое имя).
+function findPointInPathology(pathology, name) {
+    if (!pathology || !Array.isArray(pathology.point)) return null;
+    return pathology.point.find(p => p.name === name) ||
+        pathology.point.find(p => pointCode(p.name) === pointCode(name)) ||
+        null;
+}
+
+function normalizeImages(images) {
+    if (Array.isArray(images)) return images.map(s => String(s).trim()).filter(Boolean);
+    if (typeof images === 'string') return images.split(',').map(s => s.trim()).filter(Boolean);
+    return [];
+}
+
+function clonePoint(p) {
+    return {
+        name: p.name,
+        dispersion: p.dispersion || '',
+        description: p.description || '',
+        images: normalizeImages(p.images)
+    };
+}
+
+function samePoint(a, b) {
+    return a.name === b.name &&
+        (a.dispersion || '') === (b.dispersion || '') &&
+        (a.description || '') === (b.description || '') &&
+        JSON.stringify(normalizeImages(a.images)) === JSON.stringify(normalizeImages(b.images));
+}
+
+function emptyOverrides() {
+    return { v: 2, deletedPathologies: [], pathologies: {} };
+}
+
+function computeOverrides(current, base) {
+    const ov = emptyOverrides();
+    const baseMap = new Map(base.map(p => [p.name, p]));
+    const currentNames = new Set(current.map(p => p.name));
+
+    base.forEach(bp => {
+        if (!currentNames.has(bp.name)) ov.deletedPathologies.push(bp.name);
+    });
+
+    current.forEach(cp => {
+        const points = Array.isArray(cp.point) ? cp.point : [];
+        const bp = baseMap.get(cp.name);
+        if (!bp) {
+            ov.pathologies[cp.name] = {
+                custom: true,
+                links: Array.isArray(cp.links) ? cp.links : [],
+                points: points.map(clonePoint)
+            };
+            return;
+        }
+        const entry = { edited: {}, added: [], deleted: [] };
+        const currentByName = new Map(points.map(p => [p.name, p]));
+        bp.point.forEach(bpt => {
+            const c = currentByName.get(bpt.name);
+            if (!c) entry.deleted.push(bpt.name);
+            else if (!samePoint(c, bpt)) entry.edited[bpt.name] = clonePoint(c);
+        });
+        const baseNames = new Set(bp.point.map(p => p.name));
+        points.forEach(p => {
+            if (!baseNames.has(p.name)) entry.added.push(clonePoint(p));
+        });
+        if (entry.deleted.length || entry.added.length || Object.keys(entry.edited).length) {
+            ov.pathologies[cp.name] = entry;
+        }
+    });
+    return ov;
+}
+
+function applyOverrides(base, ov) {
+    const deleted = new Set(ov.deletedPathologies || []);
+    const result = base
+        .filter(p => !deleted.has(p.name))
+        .map(p => ({
+            name: p.name,
+            links: Array.isArray(p.links) ? [...p.links] : [],
+            point: (p.point || []).map(clonePoint)
+        }));
+    const byName = new Map(result.map(p => [p.name, p]));
+
+    Object.entries(ov.pathologies || {}).forEach(([name, e]) => {
+        if (!e || typeof e !== 'object') return;
+        let target = byName.get(name);
+
+        if (e.custom) {
+            const points = (e.points || []).map(clonePoint);
+            if (target) {
+                // В базе появилась патология с тем же именем — дополняем её своими точками.
+                points.forEach(p => {
+                    if (!target.point.some(x => x.name === p.name)) target.point.push(p);
+                });
+            } else {
+                target = { name, links: Array.isArray(e.links) ? e.links : [], point: points };
+                result.push(target);
+                byName.set(name, target);
+            }
+            return;
+        }
+
+        if (!target) {
+            // Патология исчезла из базы (переименована) — сохраняем свои точки отдельно.
+            const points = [...Object.values(e.edited || {}), ...(e.added || [])].map(clonePoint);
+            if (points.length) {
+                target = { name, links: [], point: points };
+                result.push(target);
+                byName.set(name, target);
+            }
+            return;
+        }
+
+        const del = new Set(e.deleted || []);
+        const edited = e.edited || {};
+        target.point = target.point
+            .filter(p => !del.has(p.name))
+            .map(p => edited[p.name] ? clonePoint(edited[p.name]) : p);
+        (e.added || []).forEach(ap => {
+            if (!target.point.some(x => x.name === ap.name)) target.point.push(clonePoint(ap));
+        });
+    });
+
+    return result;
+}
+
+function findPathology(name) {
+    return pathologiesData.find(p => p.name === name) ||
+        pathologiesData.find(p => pathologyKey(p.name) === pathologyKey(name)) ||
+        null;
+}
+
+// Нормализованное имя патологии: «Кр - стенокардия.» и «кр - стенокардия» совпадают.
+function pathologyKey(name) {
+    return String(name || '').trim().replace(/[.\s]+$/, '').toLowerCase();
+}
+
+// Старые версии хранили в atlas_data ПОЛНУЮ копию базы. Из неё берём только
+// то, чего в базе нет: свои патологии и свои точки.
+function migrateLegacyAtlasData(legacy, base) {
+    const ov = emptyOverrides();
+    const baseByKey = new Map(base.map(p => [pathologyKey(p.name), p]));
+    legacy.forEach(lp => {
+        if (!lp || !Array.isArray(lp.point)) return;
+        const bp = baseByKey.get(pathologyKey(lp.name));
+        if (!bp) {
+            ov.pathologies[lp.name] = {
+                custom: true,
+                links: Array.isArray(lp.links) ? lp.links : [],
+                points: lp.point.map(clonePoint)
+            };
+            return;
+        }
+        const added = lp.point.filter(pt => !findPointInPathology(bp, pt.name));
+        if (added.length) {
+            ov.pathologies[bp.name] = { edited: {}, added: added.map(clonePoint), deleted: [] };
+        }
+    });
+    return ov;
 }
 
 function loadHistory() {
@@ -189,96 +394,52 @@ function getFolClass(val) {
 
 // ========== ЗАВАНТАЖЕННЯ ДАНИХ ==========
 async function loadData() {
-    console.log('=== ІНІЦІАЛІЗАЦІЯ АТЛАСУ ===');
-    console.log('Префікс додатку:', appStorage.prefix);
-    console.log('Ключі додатку в localStorage:', appStorage.getAllKeys());
-
-    const migrated = appStorage.migrateIfNeeded();
-    if (migrated) {
-        console.log('Старі дані мігровано');
-    }
-
-    let localData = appStorage.loadAtlasData();
-    console.log('Завантажено локальних даних:', localData.length, 'патологій');
+    console.log('=== ИНИЦИАЛИЗАЦИЯ АТЛАСА ===');
+    appStorage.migrateIfNeeded();
 
     let jsonData = [];
-    let updatedDescriptionsCount = 0;
-
-    const swVersion = await getVersionFromSW();
-    const currentVersion = swVersion || APP_VERSION;
-    const savedVersion = appStorage.getItem('app_version');
-    console.log('Отримано версію з Service Worker:', currentVersion);
-    console.log('Збережена версія:', savedVersion);
-
-    let needUpdate = (savedVersion !== currentVersion);
-
-    if (needUpdate) {
-        console.log('Оновлення версії, завантаження point.json...');
-    }
-
     try {
-        const response = await fetch('point.json', { cache: needUpdate ? 'no-cache' : 'default' });
-        jsonData = await response.json();
-        console.log('point.json завантажено, кількість патологій:', jsonData.length);
+        // Service Worker отдаёт point.json из сети, а офлайн — из кеша.
+        const response = await fetch('point.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const parsed = await response.json();
+        if (Array.isArray(parsed)) jsonData = parsed;
     } catch (error) {
         console.error('Ошибка загрузки point.json', error);
     }
 
-    const normalizeName = (name) => name.split('/')[0].trim().toLowerCase();
-
-    const mergedMap = new Map();
-    jsonData.forEach(p => mergedMap.set(p.name, p));
-
-    localData.forEach(localPathology => {
-        if (mergedMap.has(localPathology.name)) {
-            const baseP = mergedMap.get(localPathology.name);
-
-            localPathology.point.forEach(lp => {
-                const normLocalName = normalizeName(lp.name);
-                const basePoint = baseP.point.find(bp => normalizeName(bp.name) === normLocalName);
-
-                if (basePoint) {
-                    const localDesc = (lp.description || "").trim();
-                    const baseDesc = (basePoint.description || "").trim();
-
-                    if (localDesc.length < 10 && baseDesc.length >= 10) {
-                        console.log(`Обновлено описание для: ${lp.name} (совпало с ${basePoint.name})`);
-                        lp.description = baseDesc;
-                        updatedDescriptionsCount++;
-                    }
-
-                    if (lp.name !== basePoint.name && basePoint.name.includes('/')) {
-                        console.log(`Обновлено имя точки: ${lp.name} -> ${basePoint.name}`);
-                        lp.name = basePoint.name;
-                    }
-
-                    if ((!lp.images || lp.images.length === 0) && basePoint.images) {
-                        lp.images = basePoint.images;
-                    }
-                }
-            });
-            mergedMap.set(localPathology.name, localPathology);
-        } else {
-            mergedMap.set(localPathology.name, localPathology);
+    if (jsonData.length === 0) {
+        // Базы нет ни в сети, ни в кеше. Показываем то, что осталось от старых
+        // версий, но ничего не сохраняем, чтобы не испортить правки.
+        baseLoaded = false;
+        let legacy = appStorage.loadAtlasData();
+        if (!legacy.length) {
+            try { legacy = JSON.parse(appStorage.getItem('atlas_data_backup_v1') || '[]'); } catch (e) { legacy = []; }
         }
-    });
+        pathologiesData = Array.isArray(legacy) ? legacy : [];
+        showToast('Не удалось загрузить базу точек (point.json)');
+    } else {
+        basePathologies = jsonData.filter(p => p && typeof p.name === 'string' && Array.isArray(p.point));
+        baseLoaded = true;
 
-    console.log(`Итог: обновлено ${updatedDescriptionsCount} описаний.`);
-
-    pathologiesData = Array.from(mergedMap.values());
-    pathologiesData.sort((a, b) => a.name.localeCompare(b.name));
-
-    if (needUpdate) {
-        appStorage.setItem('app_version', currentVersion);
-        console.log('Оновлено версію додатку:', currentVersion);
-        if (updatedDescriptionsCount > 0) {
-            showToast(`Базу даних оновлено: ${updatedDescriptionsCount} описів`);
+        let overrides = appStorage.loadOverrides();
+        if (!overrides) {
+            const legacyRaw = appStorage.getItem('atlas_data');
+            const legacy = appStorage.loadAtlasData();
+            overrides = legacy.length ? migrateLegacyAtlasData(legacy, basePathologies) : emptyOverrides();
+            if (legacyRaw) {
+                // Старую полную копию сохраняем на всякий случай и больше не используем.
+                appStorage.setItem('atlas_data_backup_v1', legacyRaw);
+                appStorage.removeItem('atlas_data');
+                console.log('Данные старого формата перенесены, копия: atlas_data_backup_v1');
+            }
+            appStorage.saveOverrides(overrides);
         }
+        pathologiesData = applyOverrides(basePathologies, overrides);
     }
 
-    console.log('=== ПОТОЧНИЙ СТАН ===');
-    console.log('Поточна версія:', appStorage.getItem('app_version'));
-    console.log('Кількість патологій:', pathologiesData.length);
+    pathologiesData.sort((a, b) => a.name.localeCompare(b.name));
+    console.log('Патологий:', pathologiesData.length);
 
     afterDataChange();
     showPage('main');
@@ -530,11 +691,11 @@ function renderAccordion() {
         const sortedAreas = Object.keys(pointsByArea).sort();
         let pointsHtml = '';
         sortedAreas.forEach(area => {
-            pointsHtml += `<div class="mt-2"><strong>${area}:</strong></div>`;
+            pointsHtml += `<div class="mt-2"><strong>${escapeHtml(area)}:</strong></div>`;
             pointsByArea[area].forEach(({ point, pointIdx }) => {
                 pointsHtml += `
                     <div class="point-item">
-                        <span class="point-name" data-path-index="${pathIdx}" data-point-idx="${pointIdx}">• ${point.name}</span>
+                        <span class="point-name" data-path-index="${pathIdx}" data-point-idx="${pointIdx}">• ${escapeHtml(point.name)}</span>
                         <i class="bi bi-pencil-square point-edit" data-path-index="${pathIdx}" data-point-idx="${pointIdx}"></i>
                     </div>
                 `;
@@ -564,7 +725,7 @@ function renderAccordion() {
         accordionItem.innerHTML = `
             <h2 class="accordion-header" id="${headingId}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}">
-                    ${pathology.name} (${pathology.point.length})
+                    ${escapeHtml(pathology.name)} (${pathology.point.length})
                 </button>
             </h2>
             <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#pathologyAccordion">
@@ -711,7 +872,19 @@ function showPointCard(pathology, point) {
             const activeClass = idx === 0 ? 'active' : '';
             const slide = document.createElement('div');
             slide.className = `carousel-item ${activeClass}`;
-            slide.innerHTML = `<img src="${src}" class="d-block w-100" alt="Фото точки">`;
+            const img = document.createElement('img');
+            img.className = 'd-block w-100';
+            img.alt = 'Фото точки';
+            img.src = src;
+            // Файла нет (или он не скачался офлайн) — показываем понятную заглушку.
+            img.addEventListener('error', () => {
+                const ph = document.createElement('div');
+                ph.className = 'img-missing d-flex align-items-center justify-content-center text-muted';
+                ph.style.cssText = 'min-height:180px;background:#f1f3f5;border-radius:6px;font-size:0.9rem;';
+                ph.textContent = 'Фото пока нет';
+                img.replaceWith(ph);
+            }, { once: true });
+            slide.appendChild(img);
             carouselInner.appendChild(slide);
         });
 
@@ -722,20 +895,13 @@ function showPointCard(pathology, point) {
             prevBtn.style.display = '';
             nextBtn.style.display = '';
 
+            // Свайп обрабатывает сам Bootstrap. Раньше здесь при каждом открытии
+            // карточки добавлялись новые обработчики, и один свайп листал
+            // несколько фото. Экземпляр создаётся один раз и переиспользуется.
             const carousel = document.getElementById('pointCarousel');
-            let touchStartX = 0;
-            carousel.addEventListener('touchstart', (e) => {
-                touchStartX = e.changedTouches[0].screenX;
-            }, { passive: true });
-            carousel.addEventListener('touchend', (e) => {
-                const touchEndX = e.changedTouches[0].screenX;
-                const threshold = 50;
-                const instance = bootstrap.Carousel.getInstance(carousel);
-                if (instance) {
-                    if (touchEndX < touchStartX - threshold) instance.next();
-                    else if (touchEndX > touchStartX + threshold) instance.prev();
-                }
-            }, { passive: true });
+            if (carousel && window.bootstrap && bootstrap.Carousel) {
+                bootstrap.Carousel.getOrCreateInstance(carousel, { interval: false, ride: false, touch: true });
+            }
         }
     }
 
@@ -801,7 +967,7 @@ function showPointCard(pathology, point) {
             <button class="btn btn-sm btn-success mt-2 w-100" id="modalSaveMeasurementBtn">
                 <i class="bi bi-check-circle"></i> Записать
             </button>
-            <small class="text-muted d-block mt-1">${hint}</small>
+            <small class="text-muted d-block mt-1">${escapeHtml(hint)}</small>
         `;
         modalBody.appendChild(measurementSection);
 
@@ -1123,6 +1289,60 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     }
 });
 
+// Пользовательские нозоды из CSV: добавляются или обновляются по имени
+// в том же хранилище, что использует вкладка «Нозод».
+async function importUserNozodes(rows) {
+    const KEY = 'atlas_ledneva_user_nozodes';
+    const SUFFIX = '_Locale';
+    let list = [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
+        if (Array.isArray(parsed)) list = parsed;
+    } catch (e) { list = []; }
+
+    let added = 0, updated = 0, skipped = 0;
+    const prepared = [];
+    rows.forEach(r => {
+        let name = (r.name || '').trim();
+        const freqs = String(r.frequencies || '').split(/[;,]/).map(x => parseFloat(x.trim())).filter(n => isFinite(n) && n > 0);
+        if (!name || freqs.length === 0) { skipped++; return; }
+        if (!name.endsWith(SUFFIX)) name += SUFFIX;
+        prepared.push({
+            name,
+            frequencies: freqs.join('; '),
+            description: r.description || '',
+            function: r.function || '',
+            category: r.category || 'other',
+            source: r.source || 'CALF',
+            _userAdded: true
+        });
+    });
+    if (prepared.length === 0) return;
+
+    prepared.forEach(n => {
+        const idx = list.findIndex(x => x && x.name === n.name);
+        if (idx === -1) { list.push(n); added++; }
+        else if (JSON.stringify(list[idx]) !== JSON.stringify(n)) { list[idx] = n; updated++; }
+    });
+    if (added === 0 && updated === 0) {
+        showToast('Нозоды из файла уже есть');
+        return;
+    }
+    const ok = await showConfirm(`Нозоды в CSV:\n- новых: ${added}\n- обновлённых: ${updated}` +
+        (skipped ? `\n- пропущено (нет имени или частот): ${skipped}` : '') + `\n\nИмпортировать нозоды?`);
+    if (!ok) return;
+    try {
+        localStorage.setItem(KEY, JSON.stringify(list));
+    } catch (e) {
+        alert('Не удалось сохранить нозоды (хранилище браузера переполнено?)');
+        return;
+    }
+    if (window.Nozod && typeof window.Nozod.reloadLocal === 'function') {
+        try { window.Nozod.reloadLocal(); } catch (e) { /* вкладка ещё не открыта */ }
+    }
+    showToast(`Нозоды: добавлено ${added}, обновлено ${updated}`);
+}
+
 // ========== ІМПОРТ ==========
 document.getElementById('btn-import-csv')?.addEventListener('click', () => {
     document.getElementById('import-file')?.click();
@@ -1157,6 +1377,8 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
             } else if (char === ',' && !inQuotes) {
                 currentRow.push(currentCell);
                 currentCell = '';
+            } else if (char === '\r' && !inQuotes) {
+                continue;
             } else if (char === '\n' && !inQuotes) {
                 currentRow.push(currentCell);
                 rows.push(currentRow);
@@ -1172,34 +1394,63 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
         }
 
         if (rows.length === 0) {
-            alert('Файл порожній');
+            alert('Файл пустой');
             return;
         }
 
         const header = rows[0];
 
-        if (!header || header.length < 4 || !header[0].includes('Патология')) {
-            alert('Неправильний формат CSV файлу. Очікується: Патология, Название точки, Расположение, Описание, Ссылки на фото');
+        // Поддерживаются два формата:
+        //  • текущий экспорт: Тип, Патология, Название, Расположение, Описание, Фото,
+        //    Частоты, Функция, Категория, Источник (точки и нозоды в одном файле);
+        //  • старый: Патология, Название точки, Расположение, Описание, Ссылки на фото.
+        const headerCells = (header || []).map(h => String(h || '').trim().toLowerCase());
+        const isTyped = headerCells[0] === 'тип' && headerCells[1] && headerCells[1].includes('патология');
+        const isLegacy = headerCells[0] && headerCells[0].includes('патология');
+
+        if (!header || header.length < 4 || (!isTyped && !isLegacy)) {
+            alert('Неправильный формат CSV-файла. Ожидается файл, созданный кнопкой экспорта, или столбцы: Патология, Название точки, Расположение, Описание, Ссылки на фото');
             return;
         }
 
-        const pathIdx = 0;
-        const pointIdx = 1;
-        const dispIdx = 2;
-        const descIdx = 3;
-        const imgIdx = 4;
+        const off = isTyped ? 1 : 0;
+        const pathIdx = 0 + off;
+        const pointIdx = 1 + off;
+        const dispIdx = 2 + off;
+        const descIdx = 3 + off;
+        const imgIdx = 4 + off;
 
         let addedCount = 0;
         let updatedCount = 0;
         let skippedCount = 0;
         let imagesAddedCount = 0;
         let imagesSkippedCount = 0;
+        const nozodRows = [];
 
         const originalData = JSON.parse(JSON.stringify(pathologiesData));
 
         for (let i = 1; i < rows.length; i++) {
             const row = rows[i];
-            if (row.length === 0 || (row.length === 1 && row[0] === '')) continue;
+            if (row.length === 0 || (row.length === 1 && row[0].trim() === '')) continue;
+
+            if (isTyped) {
+                const type = (row[0] || '').trim().toLowerCase();
+                if (type === 'нозод') {
+                    nozodRows.push({
+                        name: (row[2] || '').trim(),
+                        description: (row[4] || '').trim(),
+                        frequencies: (row[6] || '').trim(),
+                        function: (row[7] || '').trim(),
+                        category: (row[8] || '').trim() || 'other',
+                        source: (row[9] || '').trim() || 'CALF'
+                    });
+                    continue;
+                }
+                if (type !== 'точка') {
+                    skippedCount++;
+                    continue;
+                }
+            }
 
             const pathologyName = (row[pathIdx] || '').trim();
             const pointName = (row[pointIdx] || '').trim();
@@ -1244,7 +1495,7 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
                     if (currentDesc === '' || (description.length > currentDesc.length && currentDesc.length < 10)) {
                         existingPoint.description = description;
                         needsUpdate = true;
-                        changes.push('опис');
+                        changes.push('описание');
                     }
                 }
 
@@ -1253,7 +1504,7 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
                     if (currentDisp === '' || (dispersion.length > currentDisp.length && currentDisp.length < 10)) {
                         existingPoint.dispersion = dispersion;
                         needsUpdate = true;
-                        changes.push('розташування');
+                        changes.push('расположение');
                     }
                 }
 
@@ -1266,24 +1517,24 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
                         existingPoint.images = newImages;
                         needsUpdate = true;
                         imagesAddedCount++;
-                        changes.push(`фото (додано ${newImages.length})`);
+                        changes.push(`фото (добавлено ${newImages.length})`);
                     }
                     else if (!areImagesEqual(currentImages, newImages)) {
                         // === ИЗМЕНЕНО: await showConfirm ===
                         const updateChoice = await showConfirm(
-                            `Точка "${pointName}" вже має фото:\n${currentImages.join('\n')}\n\n` +
-                            `Замінити на фото з CSV?\n${newImages.join('\n')}\n\n` +
-                            `OK — замінити, Отмена — сохранить текущие`
+                            `Точка "${pointName}" уже имеет фото:\n${currentImages.join('\n')}\n\n` +
+                            `Заменить на фото из CSV?\n${newImages.join('\n')}\n\n` +
+                            `OK — заменить, Отмена — сохранить текущие`
                         );
 
                         if (updateChoice) {
                             existingPoint.images = newImages;
                             needsUpdate = true;
                             imagesAddedCount++;
-                            changes.push(`фото (замінено на ${newImages.length})`);
+                            changes.push(`фото (заменено на ${newImages.length})`);
                         } else {
                             imagesSkippedCount++;
-                            changes.push(`фото (збережено існуючі)`);
+                            changes.push(`фото (сохранены текущие)`);
                         }
                     }
                 }
@@ -1305,23 +1556,27 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
             }
         }
 
+        if (nozodRows.length > 0) {
+            await importUserNozodes(nozodRows);
+        }
+
         if (addedCount > 0 || updatedCount > 0) {
             const hasChanges = JSON.stringify(originalData) !== JSON.stringify(pathologiesData);
 
             if (hasChanges) {
-                let confirmMessage = `Знайдено нові дані в CSV:\n`;
-                confirmMessage += `- Додано точок: ${addedCount}\n`;
-                confirmMessage += `- Оновлено точок: ${updatedCount}\n`;
+                let confirmMessage = `Найдены новые данные в CSV:\n`;
+                confirmMessage += `- Добавлено точек: ${addedCount}\n`;
+                confirmMessage += `- Обновлено точек: ${updatedCount}\n`;
                 if (imagesAddedCount > 0) {
-                    confirmMessage += `- Додано/оновлено фото: ${imagesAddedCount}\n`;
+                    confirmMessage += `- Добавлено/обновлено фото: ${imagesAddedCount}\n`;
                 }
                 if (imagesSkippedCount > 0) {
-                    confirmMessage += `- Збережено існуючих фото: ${imagesSkippedCount}\n`;
+                    confirmMessage += `- Сохранено существующих фото: ${imagesSkippedCount}\n`;
                 }
                 if (skippedCount > 0) {
-                    confirmMessage += `- Пропущено рядків: ${skippedCount}\n`;
+                    confirmMessage += `- Пропущено строк: ${skippedCount}\n`;
                 }
-                confirmMessage += `\nПродовжити імпорт?`;
+                confirmMessage += `\nПродолжить импорт?`;
 
                 // === ИЗМЕНЕНО: await showConfirm ===
                 const proceed = await showConfirm(confirmMessage);
@@ -1334,9 +1589,9 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
 
                     afterDataChange();
 
-                    let message = `Імпорт завершено: додано ${addedCount} точок, оновлено ${updatedCount} точок`;
+                    let message = `Импорт завершён: добавлено ${addedCount} точек, обновлено ${updatedCount} точек`;
                     if (imagesAddedCount > 0) message += `, фото: ${imagesAddedCount}`;
-                    if (imagesSkippedCount > 0) message += `, збережено фото: ${imagesSkippedCount}`;
+                    if (imagesSkippedCount > 0) message += `, сохранено фото: ${imagesSkippedCount}`;
                     if (skippedCount > 0) message += `, пропущено: ${skippedCount}`;
                     showToast(message);
 
@@ -1347,18 +1602,18 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
                     }
                 } else {
                     pathologiesData = originalData;
-                    showToast('Імпорт скасовано');
+                    showToast('Импорт отменён');
                 }
             } else {
-                showToast('Немає нових даних для імпорту');
+                showToast('Нет новых точек для импорта');
             }
         } else {
-            showToast('Немає нових даних для імпорту');
+            showToast('Нет новых точек для импорта');
         }
     };
 
     reader.onerror = () => {
-        alert('Помилка читання файлу');
+        alert('Ошибка чтения файла');
     };
 
     reader.readAsText(file, 'UTF-8');
@@ -1369,13 +1624,13 @@ function renderPathologyCheckboxes() {
     const container = document.getElementById('pathologyCheckboxList');
     if (!container) return;
     container.innerHTML = '';
-    pathologiesData.forEach(pathology => {
-        const safeId = `chk-${pathology.name.replace(/\s+/g, '_')}`;
+    pathologiesData.forEach((pathology, idx) => {
+        const safeId = `chk-${idx}`;
         const div = document.createElement('div');
         div.className = 'form-check';
         div.innerHTML = `
-            <input class="form-check-input" type="checkbox" value="${pathology.name}" id="${safeId}">
-            <label class="form-check-label" for="${safeId}">${pathology.name}</label>
+            <input class="form-check-input" type="checkbox" value="${escapeHtml(pathology.name)}" id="${safeId}">
+            <label class="form-check-label" for="${safeId}">${escapeHtml(pathology.name)}</label>
         `;
         container.appendChild(div);
     });
@@ -1417,15 +1672,15 @@ document.getElementById('pointSearchInput')?.addEventListener('input', function(
         ).map(p => p.name);
 
         let html = `<div class="alert alert-info p-2">
-            <strong>${point.name}</strong><br>
-            <small>Встречается в: ${pathologiesWithPoint.join(', ')}</small><br>
-            <strong>Расположение:</strong> ${point.dispersion}<br>
-            <strong>Описание:</strong> ${point.description || '—'}<br>
+            <strong>${escapeHtml(point.name)}</strong><br>
+            <small>Встречается в: ${escapeHtml(pathologiesWithPoint.join(', '))}</small><br>
+            <strong>Расположение:</strong> ${escapeHtml(point.dispersion)}<br>
+            <strong>Описание:</strong> ${escapeHtml(point.description || '—')}<br>
         `;
         if (pathologiesWithPoint.length > 0) {
             const firstPathology = pathologiesData.find(p => p.name === pathologiesWithPoint[0]);
             if (firstPathology && firstPathology.links && firstPathology.links.length > 0) {
-                html += `<img src="${firstPathology.links[0]}" class="img-fluid mt-2" style="max-width: 100%;" alt="Фото">`;
+                html += `<img src="${escapeHtml(firstPathology.links[0])}" class="img-fluid mt-2" style="max-width: 100%;" alt="Фото">`;
             }
         }
         html += `</div>`;
@@ -1436,8 +1691,8 @@ document.getElementById('pointSearchInput')?.addEventListener('input', function(
         let listHtml = '';
         matched.forEach(point => {
             const shortArea = getShortArea(point.dispersion);
-            listHtml += `<div class="point-search-item" data-point-name="${point.name}" data-pathology="${point.pathologyName}">
-                • ${point.name} <span class="text-muted">(${shortArea}, ${point.pathologyName})</span>
+            listHtml += `<div class="point-search-item" data-point-name="${escapeHtml(point.name)}" data-pathology="${escapeHtml(point.pathologyName)}">
+                • ${escapeHtml(point.name)} <span class="text-muted">(${escapeHtml(shortArea)}, ${escapeHtml(point.pathologyName)})</span>
             </div>`;
         });
         resultsDiv.innerHTML = listHtml;
@@ -1446,8 +1701,8 @@ document.getElementById('pointSearchInput')?.addEventListener('input', function(
             el.addEventListener('click', () => {
                 const pointName = el.dataset.pointName;
                 const pathologyName = el.dataset.pathology;
-                const pathology = pathologiesData.find(p => p.name === pathologyName);
-                const point = pathology?.point.find(p => p.name === pointName);
+                const pathology = findPathology(pathologyName);
+                const point = findPointInPathology(pathology, pointName);
                 if (point) showPointCard(pathology, point);
             });
         });
@@ -1476,9 +1731,19 @@ document.getElementById('findCommonPointsBtn')?.addEventListener('click', () => 
         return path ? path.point.map(p => ({ name: p.name, dispersion: p.dispersion })) : [];
     });
 
-    const commonPointNames = pointsPerPathology
-        .map(arr => arr.map(p => p.name))
-        .reduce((acc, curr) => acc.filter(name => curr.includes(name)));
+    // Сравниваем по коду точки (E36, TR5…), а не по полному имени:
+    // в разных патологиях одна точка может быть записана по-разному
+    // («TR5 / TE5 / SJ5 Вай-гуань» и «TR5 / TE5 Вай-гуань»).
+    const codesPerPathology = pointsPerPathology.map(arr => new Set(arr.map(p => pointCode(p.name))));
+    const seenCodes = new Set();
+    const commonPointNames = pointsPerPathology[0]
+        .map(p => p.name)
+        .filter(name => {
+            const code = pointCode(name);
+            if (seenCodes.has(code)) return false;
+            seenCodes.add(code);
+            return codesPerPathology.every(set => set.has(code));
+        });
 
     const resultDiv = document.getElementById('commonPointsResult');
     if (!resultDiv) return;
@@ -1490,10 +1755,10 @@ document.getElementById('findCommonPointsBtn')?.addEventListener('click', () => 
     let html = '';
     commonPointNames.forEach(pointName => {
         const firstPathology = pathologiesData.find(p => p.name === selectedPathologies[0]);
-        const point = firstPathology?.point.find(p => p.name === pointName);
+        const point = findPointInPathology(firstPathology, pointName);
         const shortArea = point ? getShortArea(point.dispersion) : '';
-        html += `<div class="point-common-item" data-point-name="${pointName}" data-pathology="${selectedPathologies[0]}">
-            • ${pointName} <span class="text-muted">(${shortArea})</span>
+        html += `<div class="point-common-item" data-point-name="${escapeHtml(pointName)}" data-pathology="${escapeHtml(selectedPathologies[0])}">
+            • ${escapeHtml(pointName)} <span class="text-muted">(${escapeHtml(shortArea)})</span>
         </div>`;
     });
     resultDiv.innerHTML = html;
@@ -1502,8 +1767,8 @@ document.getElementById('findCommonPointsBtn')?.addEventListener('click', () => 
         el.addEventListener('click', () => {
             const pointName = el.dataset.pointName;
             const pathologyName = el.dataset.pathology;
-            const pathology = pathologiesData.find(p => p.name === pathologyName);
-            const point = pathology?.point.find(p => p.name === pointName);
+            const pathology = findPathology(pathologyName);
+            const point = findPointInPathology(pathology, pointName);
             if (point) showPointCard(pathology, point);
         });
     });
@@ -1706,10 +1971,10 @@ function renderHistoryPage() {
         accordionItem.className = 'accordion-item';
         accordionItem.innerHTML = `
             <h2 class="accordion-header" id="heading-user-${index}">
-                <button class="accordion-button collapsed ${isActiveClass}" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}" data-user-id="${user.id}">
-                    <span class="me-2">${user.name}</span>
+                <button class="accordion-button collapsed ${isActiveClass}" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}" data-user-id="${escapeHtml(user.id)}">
+                    <span class="me-2">${escapeHtml(user.name)}</span>
                     ${user.isActive ? '<span class="badge bg-success">Активен</span>' : ''}
-                    <i class="bi bi-trash ms-auto delete-user" data-user-id="${user.id}" style="cursor:pointer; color:#dc3545;" onclick="event.stopPropagation()"></i>
+                    <i class="bi bi-trash ms-auto delete-user" data-user-id="${escapeHtml(user.id)}" style="cursor:pointer; color:#dc3545;" onclick="event.stopPropagation()"></i>
                 </button>
             </h2>
             <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="heading-user-${index}" data-bs-parent="#usersAccordion">
@@ -1823,7 +2088,7 @@ function showUserRecords(userId) {
             const pathRecords = byPathology[pathology];
             pathRecords.sort((a, b) => a.timestamp - b.timestamp);
 
-            html += `<div class="ms-3 mt-2"><em>${pathology}</em></div>`;
+            html += `<div class="ms-3 mt-2"><em>${escapeHtml(pathology)}</em></div>`;
             html += `<div class="ms-4">`;
 
             pathRecords.forEach(rec => {
@@ -1838,10 +2103,10 @@ function showUserRecords(userId) {
                 const folRightClass = getFolClass(folRightVal);
 
                 html += `
-                    <div class="record-row mb-2 p-1 border rounded" data-record-id="${rec.id}">
+                    <div class="record-row mb-2 p-1 border rounded" data-record-id="${escapeHtml(rec.id)}">
                         <div class="d-flex flex-wrap gap-1 align-items-center">
-                            <span class="point-history-link me-2" data-point-name="${rec.pointName}" data-pathology="${rec.pathologyName}" style="cursor:pointer; color:#0d6efd; text-decoration:underline;">
-                                <strong>${shortName}</strong> <span class="text-muted">(${time})</span>
+                            <span class="point-history-link me-2" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" style="cursor:pointer; color:#0d6efd; text-decoration:underline;">
+                                <strong>${escapeHtml(shortName)}</strong> <span class="text-muted">(${time})</span>
                             </span>
                             <div class="d-flex flex-wrap gap-1 ms-auto align-items-center">
                                 <div class="input-group input-group-sm" style="width: 75px;">
@@ -1928,8 +2193,8 @@ function showUserRecords(userId) {
             e.stopPropagation();
             const pointName = link.dataset.pointName;
             const pathologyName = link.dataset.pathology;
-            const pathology = pathologiesData.find(p => p.name === pathologyName);
-            const point = pathology?.point.find(p => p.name === pointName);
+            const pathology = findPathology(pathologyName);
+            const point = findPointInPathology(pathology, pointName);
             if (point) showPointCard(pathology, point);
         });
     });
@@ -2282,8 +2547,8 @@ function renderFolChart(userId) {
         el.addEventListener('click', () => {
             const pointName = el.getAttribute('data-point-name');
             const pathologyName = el.getAttribute('data-pathology');
-            const pathology = pathologiesData.find(p => p.name === pathologyName);
-            const point = pathology?.point.find(p => p.name === pointName)
+            const pathology = findPathology(pathologyName);
+            const point = findPointInPathology(pathology, pointName)
                 || pathology?.point.find(p => p.name.split('/')[0].trim() === pointName.split('/')[0].trim());
             if (point) showPointCard(pathology, point);
             else showToast('Точка не найдена в текущем атласе');
