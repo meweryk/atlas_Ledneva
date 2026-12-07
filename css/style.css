@@ -961,3 +961,41 @@ body { background-color: var(--bg); color: var(--text-dark); }
 .section-body { background: color-mix(in srgb, var(--sec) 5%, #eef2ed); border-top-color: #dbe3dc; }
 #pathologyAccordion .path-item { border-color: #d3ddd5; }
 .footer .text-muted { color: var(--muted) !important; }
+
+/* «О программе»: без внутренней прокрутки, страница листается целиком */
+.about-card .card-body { max-height: none; overflow: visible; }
+.about-card h4 { margin-top: 1.25rem; color: var(--accent-dark); }
+.about-method { background: #eef4fb; border-radius: 8px; }
+.about-sections { display: grid; gap: 8px; margin-bottom: 8px; }
+@media (min-width: 768px) { .about-sections { grid-template-columns: 1fr 1fr; } }
+.about-section { border-left: 4px solid var(--sec); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.about-section-title { font-weight: 600; color: var(--sec); margin-bottom: 2px; }
+.about-section-items { font-size: 0.85rem; color: var(--text-dark); }
+
+/* Главная: заметный контраст — фон темнее, разделы белые */
+:root { --bg: #ccd7ce; --border: #bfcdc2; }
+.section-header { background: #fff; }
+.section-header:hover { background: color-mix(in srgb, var(--sec) 6%, #fff); }
+.section-header:not(.collapsed) { background: color-mix(in srgb, var(--sec) 9%, #fff); }
+.path-section { border-color: #b8c7bb; box-shadow: 0 1px 2px rgba(20, 40, 28, 0.14), 0 4px 12px rgba(20, 40, 28, 0.08); }
+.section-body { background: color-mix(in srgb, var(--sec) 5%, #e9eee9); }
+.quick-search .form-control { border-color: #b8c7bb; }
+
+/* Кнопки панели главной в одном стиле: белые с зелёным текстом, «Программа» — с акцентной рамкой */
+.toolbar .btn {
+    background: #fff;
+    color: var(--accent);
+    border: 1px solid #b8c7bb;
+    border-radius: 10px;
+    min-height: 38px;
+    padding: 6px 12px;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(20, 40, 28, 0.08);
+}
+.toolbar .btn:hover, .toolbar .btn:focus, .toolbar .btn.show {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    border-color: var(--accent);
+}
+.toolbar #btn-add-program { border-color: var(--accent); font-weight: 600; }
+.toolbar .btn i { margin-right: 2px; }
