@@ -603,12 +603,8 @@ function showPage(page) {
     } else if (page === 'about') {
         aboutPage.style.display = 'block';
         currentPage = 'about';
-        getVersionFromSW().then(version => {
-            const versionEl = document.getElementById('appVersion');
-            if (versionEl) {
-                versionEl.textContent = version || 'не определена';
-            }
-        });
+        const versionEl = document.getElementById('appVersion');
+        if (versionEl) versionEl.textContent = self.APP_VERSION || 'не определена';
     } else if (page === 'nozod') {
         if (nozodPage) nozodPage.style.display = 'block';
         currentPage = 'nozod';
@@ -882,7 +878,8 @@ function saveOpenSections(set) {
 function renderAccordion() {
     if (!pathologyAccordion) return;
     pathologyAccordion.innerHTML = '';
-    const openSections = getOpenSections();
+    // Открыт только один раздел: при открытии другого предыдущий закрывается
+    const openSections = new Set([...getOpenSections()].slice(-1));
     const sectionBodies = {};
     const sectionCounts = {};
     const groups = pathologiesData.map(p => classifyPathology(p));
@@ -902,13 +899,13 @@ function renderAccordion() {
                 <span class="section-count">${sectionCounts[sec.key]}</span>
                 <i class="bi bi-chevron-down section-chevron"></i>
             </button>
-            <div id="sec-${sec.key}" class="collapse section-collapse${isOpen ? ' show' : ''}">
+            <div id="sec-${sec.key}" class="collapse section-collapse${isOpen ? ' show' : ''}" data-bs-parent="#pathologyAccordion">
                 <div class="section-body" id="secbody-${sec.key}"></div>
             </div>`;
         const col = el.querySelector('.section-collapse');
         col.addEventListener('shown.bs.collapse', (e) => {
             if (e.target !== col || col.dataset.autoOpen) return;
-            const set = getOpenSections(); set.add(sec.key); saveOpenSections(set);
+            saveOpenSections(new Set([sec.key]));
         });
         col.addEventListener('hidden.bs.collapse', (e) => {
             if (e.target !== col) return;
@@ -2862,3 +2859,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     updateTimerDisplay();
 });
+
+// Номер версии во всех местах, где он показывается (подвал, меню «Ещё», заставка)
+document.querySelectorAll('[data-app-version]').forEach(el => { el.textContent = self.APP_VERSION || ''; });
