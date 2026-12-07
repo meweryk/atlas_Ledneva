@@ -10,12 +10,93 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./pictures/icon-192.png">
     <link rel="apple-touch-icon" href="./pictures/icon-192.png">
-    <meta name="theme-color" content="#e8f5e9">
+    <meta name="theme-color" content="#ffffff">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Атлас">
+    <style>
+        /* ===== Заставка: солнце вращается 2 с на звёздном небе, затем плавно исчезает ===== */
+        #splash {
+            position: fixed; inset: 0; z-index: 3000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+            background: radial-gradient(ellipse at 50% 35%, #3b1d5e 0%, #1a1033 45%, #07070f 100%);
+            transition: opacity 0.7s ease, transform 0.7s ease;
+        }
+        #splash.is-hiding { opacity: 0; transform: scale(1.04); pointer-events: none; }
+        #splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #splash .splash-sun {
+            position: relative; width: min(46vw, 220px); height: min(46vw, 220px);
+            filter: drop-shadow(0 0 28px rgba(255, 190, 70, 0.55));
+            animation: splash-spin 2s cubic-bezier(0.45, 0.05, 0.35, 1) both;
+        }
+        #splash .splash-title {
+            position: relative; color: #f5d27a; font: 600 1.35rem/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            letter-spacing: 0.08em; text-transform: uppercase; opacity: 0; animation: splash-fade 1.2s 0.5s ease forwards;
+            text-shadow: 0 0 12px rgba(245, 180, 60, 0.45);
+        }
+        @keyframes splash-spin { from { transform: rotate(0deg) scale(0.85); } to { transform: rotate(360deg) scale(1); } }
+        @keyframes splash-fade { to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { #splash .splash-sun { animation-duration: 0.01s; } }
+    </style>
 </head>
 <body>
+    <div id="splash" aria-hidden="true">
+        <canvas id="splashStars"></canvas>
+        <svg class="splash-sun" viewBox="0 0 200 200">
+            <defs>
+                <radialGradient id="sunCore" cx="50%" cy="45%" r="55%">
+                    <stop offset="0" stop-color="#fff6d0"/><stop offset="0.55" stop-color="#ffc94a"/><stop offset="1" stop-color="#e8841c"/>
+                </radialGradient>
+                <linearGradient id="sunRay" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f08a24"/>
+                </linearGradient>
+            </defs>
+            <g fill="none" stroke="url(#sunRay)" stroke-width="7" stroke-linecap="round"><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(0 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(30 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(60 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(90 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(120 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(150 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(180 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(210 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(240 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(270 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(300 100 100)"/><path d="M100 62 C 112 46, 112 30, 100 14" transform="rotate(330 100 100)"/></g>
+            <circle cx="100" cy="100" r="34" fill="url(#sunCore)"/>
+            <circle cx="100" cy="100" r="44" fill="none" stroke="#ffd36b" stroke-opacity="0.55" stroke-width="2"/>
+        </svg>
+        <div class="splash-title">Атлас</div>
+    </div>
+    <script>
+    (function () {
+        var splash = document.getElementById('splash');
+        var skip = false;
+        try {
+            // Один раз за запуск; не показывать при возврате из «Световых озёр» и переходе по вкладке
+            skip = sessionStorage.getItem('atlas_splash_shown') === '1' || !!location.hash || !!sessionStorage.getItem('atlas_return');
+            sessionStorage.setItem('atlas_splash_shown', '1');
+        } catch (e) {}
+        if (skip) { splash.remove(); return; }
+
+        var c = document.getElementById('splashStars'), ctx = c.getContext('2d');
+        var dpr = Math.min(window.devicePixelRatio || 1, 2), stars = [], raf;
+        function size() { c.width = innerWidth * dpr; c.height = innerHeight * dpr; }
+        size();
+        var colors = ['255,255,255', '255,226,170', '190,205,255', '255,190,150'];
+        for (var i = 0; i < 160; i++) stars.push({
+            x: Math.random(), y: Math.random(), r: (Math.random() * 1.3 + 0.3) * dpr,
+            p: Math.random() * 6.28, s: Math.random() * 3 + 1.5, c: colors[i % 4]
+        });
+        function draw(t) {
+            ctx.clearRect(0, 0, c.width, c.height);
+            for (var i = 0; i < stars.length; i++) {
+                var st = stars[i], a = 0.35 + 0.65 * Math.abs(Math.sin(st.p + t / 1000 * st.s));
+                ctx.beginPath(); ctx.arc(st.x * c.width, st.y * c.height, st.r, 0, 6.283);
+                ctx.fillStyle = 'rgba(' + st.c + ',' + a.toFixed(2) + ')'; ctx.fill();
+            }
+            raf = requestAnimationFrame(draw);
+        }
+        raf = requestAnimationFrame(draw);
+
+        function hide() {
+            if (splash.classList.contains('is-hiding')) return;
+            splash.classList.add('is-hiding');
+            setTimeout(function () { cancelAnimationFrame(raf); splash.remove(); }, 750);
+        }
+        setTimeout(hide, 2100);          // 2 с вращения + небольшая пауза
+        splash.addEventListener('click', hide);
+    })();
+    </script>
     <nav class="navbar navbar-expand-lg sticky-top">
         <div class="container-fluid">
             <!-- Центр: бренд + секундомер -->
@@ -24,10 +105,10 @@
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
                     <span class="timer-display" id="timerDisplay">00:00</span>
-                    <button class="btn btn-sm p-0 border-0" id="timerStartPause" title="Старт/Пауза" style="background: transparent; color: #2d5a2d;">
+                    <button class="btn btn-sm p-0 border-0" id="timerStartPause" title="Старт/Пауза" style="background: transparent; color: #2f6f55;">
                         <i class="bi bi-play-circle-fill" style="font-size: 1.2rem;"></i>
                     </button>
-                    <button class="btn btn-sm p-0 border-0" id="timerReset" title="Сброс" style="background: transparent; color: #2d5a2d;">
+                    <button class="btn btn-sm p-0 border-0" id="timerReset" title="Сброс" style="background: transparent; color: #2f6f55;">
                         <i class="bi bi-arrow-repeat" style="font-size: 1.2rem;"></i>
                     </button>
                 </div>
@@ -71,29 +152,28 @@
                        placeholder="Найти патологию или точку (E36, Цзу-сань-ли…)"
                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
             </div>
-            <div class="d-flex flex-wrap gap-2 mb-3 toolbar">
+            <div class="d-flex gap-2 mb-3 toolbar">
                 <button class="btn btn-sm btn-success" id="btn-add-program" title="Собрать свою программу из точек базы">
                     <i class="bi bi-plus-lg"></i> Программа
                 </button>
                 <button class="btn btn-sm btn-outline-secondary" id="btn-add-point" title="Добавить точку">
-                    <i class="bi bi-plus-circle"></i> точка
+                    <i class="bi bi-plus-circle"></i> Точка
                 </button>
-                <button class="btn btn-sm btn-outline-secondary" id="btn-export-csv" title="Экспорт в CSV">
-                    <i class="bi bi-file-earmark-spreadsheet"></i> CSV
-                </button>
-                <button class="btn btn-sm btn-outline-secondary" id="btn-import-csv" title="Импорт из CSV">
-                    <i class="bi bi-upload"></i> CSV
-                </button>
-                <input type="file" id="import-file" accept=".csv" style="display: none;">
-                <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Резервная копия всех данных">
-                        <i class="bi bi-shield-check"></i> Копия
+                <div class="dropdown ms-auto">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Экспорт, импорт и резервная копия">
+                        <i class="bi bi-database"></i> Данные
                     </button>
-                    <ul class="dropdown-menu">
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><h6 class="dropdown-header">Таблица CSV</h6></li>
+                        <li><button class="dropdown-item" type="button" id="btn-export-csv"><i class="bi bi-file-earmark-spreadsheet"></i> Экспорт в CSV</button></li>
+                        <li><button class="dropdown-item" type="button" id="btn-import-csv"><i class="bi bi-upload"></i> Импорт из CSV</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Резервная копия</h6></li>
                         <li><button class="dropdown-item" type="button" id="btn-backup-save"><i class="bi bi-save"></i> Сохранить все данные в файл</button></li>
                         <li><button class="dropdown-item" type="button" id="btn-backup-restore"><i class="bi bi-arrow-counterclockwise"></i> Восстановить из файла</button></li>
                     </ul>
                 </div>
+                <input type="file" id="import-file" accept=".csv" style="display: none;">
                 <input type="file" id="backup-file" accept=".json,application/json" style="display: none;">
             </div>
             <div class="accordion accordion-scroll mb-4" id="pathologyAccordion"></div>

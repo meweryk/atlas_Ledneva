@@ -756,6 +756,27 @@ function applyMainFilter() {
         }
     });
 
+    // Разделы: прячем пустые, при поиске раскрываем найденные
+    pathologyAccordion.querySelectorAll('.path-section').forEach(sec => {
+        const col = sec.querySelector('.section-collapse');
+        const header = sec.querySelector('.section-header');
+        const hasVisible = !!sec.querySelector('.path-item:not([hidden])');
+        sec.hidden = !hasVisible;
+        if (q && hasVisible) {
+            if (!col.classList.contains('show')) {
+                col.classList.add('show');
+                header.classList.remove('collapsed');
+                header.setAttribute('aria-expanded', 'true');
+                col.dataset.autoOpen = '1';
+            }
+        } else if (!q && col.dataset.autoOpen) {
+            col.classList.remove('show');
+            header.classList.add('collapsed');
+            header.setAttribute('aria-expanded', 'false');
+            delete col.dataset.autoOpen;
+        }
+    });
+
     let empty = document.getElementById('mainSearchEmpty');
     if (!empty) {
         empty = document.createElement('div');
@@ -811,10 +832,95 @@ function fillPathologyDatalist() {
     });
 }
 
+// ========== РАЗДЕЛЫ ГЛАВНОГО СПИСКА ==========
+// Порядок = порядок показа. prefixes — сокращение в начале названия патологии («Кр - ...»).
+const PATHOLOGY_SECTIONS = [
+    { key: 'programs', title: 'Мои программы',              icon: 'star-fill',        color: '#b8901c' },
+    { key: 'general',  title: 'Общеукрепляющие',            icon: 'shield-plus',      color: '#3f8a3f' },
+    { key: 'kr',       title: 'Кровеносная система',        icon: 'heart-pulse',      color: '#b5473f', prefixes: ['кр'] },
+    { key: 'odyh',     title: 'Органы дыхания',             icon: 'lungs',            color: '#3a78ad', prefixes: ['одых'] },
+    { key: 'op',       title: 'Органы пищеварения',         icon: 'capsule',          color: '#c27a26', prefixes: ['оп'] },
+    { key: 'od',       title: 'Опорно-двигательный аппарат',icon: 'person-walking',   color: '#8a6638', prefixes: ['од'] },
+    { key: 'ns',       title: 'Нервная система',            icon: 'lightning-charge', color: '#7552a3', prefixes: ['нс'] },
+    { key: 'nevroz',   title: 'Неврозы',                    icon: 'moon-stars',       color: '#4f5aa6', prefixes: ['невроз'] },
+    { key: 'ms',       title: 'Мочеполовая система',        icon: 'droplet',          color: '#2a8a84', prefixes: ['мс'] },
+    { key: 'eyes',     title: 'Глаза',                      icon: 'eye',              color: '#2b87a8', prefixes: ['глаза'] },
+    { key: 'lor',      title: 'ЛОР-органы',                 icon: 'ear',              color: '#a24f83', prefixes: ['лор'] },
+    { key: 'mouth',    title: 'Полость рта',                icon: 'emoji-smile',      color: '#c0583c', prefixes: ['пр'] },
+    { key: 'skin',     title: 'Заболевания кожи',           icon: 'bandaid',          color: '#9c7a2a', prefixes: ['зк'] },
+    { key: 'diabet',   title: 'Диабет',                     icon: 'clipboard2-pulse', color: '#5f8a2a', prefixes: ['диабет'] },
+    { key: 'foll',     title: 'Метод Фолля',                icon: 'hand-index',       color: '#4e7a5e', prefixes: ['фолль'] },
+    { key: 'other',    title: 'Разное',                     icon: 'three-dots',       color: '#6f7a6f', prefixes: ['разные', 'разное'] }
+];
+const OPEN_SECTIONS_KEY = 'atlas_ledneva_open_sections';
+
+// Раздел и короткое название (без сокращения) для патологии.
+function classifyPathology(pathology) {
+    if (isCustomPathology(pathology)) return { key: 'programs', short: pathology.name };
+    const name = String(pathology.name || '');
+    const m = name.match(/^\s*([^\s\-–—][^\-–—]{0,14}?)\s*[-–—]\s*(.+)$/);
+    if (m) {
+        const prefix = m[1].trim().toLowerCase();
+        const sec = PATHOLOGY_SECTIONS.find(s => s.prefixes && s.prefixes.includes(prefix));
+        if (sec) {
+            const short = m[2].trim().replace(/\.+$/, '');
+            return { key: sec.key, short: short.charAt(0).toUpperCase() + short.slice(1) };
+        }
+    }
+    if (/^общеукреп/i.test(name)) return { key: 'general', short: name };
+    return { key: 'other', short: name };
+}
+
+function getOpenSections() {
+    try { return new Set(JSON.parse(localStorage.getItem(OPEN_SECTIONS_KEY) || '[]')); }
+    catch (e) { return new Set(); }
+}
+function saveOpenSections(set) {
+    try { localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify([...set])); } catch (e) { /* ignore */ }
+}
+
 function renderAccordion() {
     if (!pathologyAccordion) return;
     pathologyAccordion.innerHTML = '';
+    const openSections = getOpenSections();
+    const sectionBodies = {};
+    const sectionCounts = {};
+    const groups = pathologiesData.map(p => classifyPathology(p));
+    groups.forEach(g => { sectionCounts[g.key] = (sectionCounts[g.key] || 0) + 1; });
+
+    PATHOLOGY_SECTIONS.forEach(sec => {
+        if (!sectionCounts[sec.key]) return;
+        const isOpen = openSections.has(sec.key);
+        const el = document.createElement('section');
+        el.className = 'path-section';
+        el.dataset.section = sec.key;
+        el.style.setProperty('--sec', sec.color);
+        el.innerHTML = `
+            <button class="section-header${isOpen ? '' : ' collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#sec-${sec.key}" aria-expanded="${isOpen}" aria-controls="sec-${sec.key}">
+                <span class="section-icon"><i class="bi bi-${sec.icon}"></i></span>
+                <span class="section-title">${escapeHtml(sec.title)}</span>
+                <span class="section-count">${sectionCounts[sec.key]}</span>
+                <i class="bi bi-chevron-down section-chevron"></i>
+            </button>
+            <div id="sec-${sec.key}" class="collapse section-collapse${isOpen ? ' show' : ''}">
+                <div class="section-body" id="secbody-${sec.key}"></div>
+            </div>`;
+        const col = el.querySelector('.section-collapse');
+        col.addEventListener('shown.bs.collapse', (e) => {
+            if (e.target !== col || col.dataset.autoOpen) return;
+            const set = getOpenSections(); set.add(sec.key); saveOpenSections(set);
+        });
+        col.addEventListener('hidden.bs.collapse', (e) => {
+            if (e.target !== col) return;
+            delete col.dataset.autoOpen;
+            const set = getOpenSections(); set.delete(sec.key); saveOpenSections(set);
+        });
+        pathologyAccordion.appendChild(el);
+        sectionBodies[sec.key] = el.querySelector('.section-body');
+    });
+
     pathologiesData.forEach((pathology, pathIdx) => {
+        const group = groups[pathIdx];
         const itemId = `collapse-${pathIdx}`;
         const headingId = `heading-${pathIdx}`;
 
@@ -859,9 +965,9 @@ function renderAccordion() {
         });
 
         const deleteBtn = document.createElement('i');
-        deleteBtn.className = 'bi bi-trash ms-2 delete-pathology';
-        deleteBtn.style.cursor = 'pointer';
-        deleteBtn.style.color = '#dc3545';
+        deleteBtn.className = 'bi bi-trash delete-pathology';
+        deleteBtn.title = 'Удалить';
+        deleteBtn.setAttribute('role', 'button');
         deleteBtn.setAttribute('data-pathology-name', pathology.name);
         // === ИЗМЕНЕНО: async + await showConfirm ===
         deleteBtn.addEventListener('click', async (e) => {
@@ -877,33 +983,38 @@ function renderAccordion() {
         });
 
         const accordionItem = document.createElement('div');
-        accordionItem.className = 'accordion-item';
+        accordionItem.className = 'accordion-item path-item';
         accordionItem.dataset.pathology = pathology.name.toLowerCase();
         accordionItem.innerHTML = `
-            <h2 class="accordion-header" id="${headingId}">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}">
-                    ${isProgram ? '<i class="bi bi-star-fill program-star" title="Своя программа"></i>' : ''}${escapeHtml(pathology.name)} (${pathology.point.length})
+            <h2 class="accordion-header path-header" id="${headingId}">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}" title="${escapeHtml(pathology.name)}">
+                    <span class="path-title">${escapeHtml(group.short)}</span>
+                    <span class="path-count">${pathology.point.length}</span>
                 </button>
+                <span class="path-actions"></span>
             </h2>
-            <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#pathologyAccordion">
+            <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="${headingId}" data-bs-parent="#secbody-${group.key}">
                 <div class="accordion-body">${pointsHtml}</div>
             </div>
         `;
 
-        const headerButton = accordionItem.querySelector('.accordion-button');
+        const actions = accordionItem.querySelector('.path-actions');
         if (isProgram) {
             const editBtn = document.createElement('i');
-            editBtn.className = 'bi bi-pencil-square ms-2 edit-program';
+            editBtn.className = 'bi bi-pencil-square edit-program';
             editBtn.title = 'Изменить программу';
+            editBtn.setAttribute('role', 'button');
             editBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 openProgramModal(pathology.name);
             });
-            headerButton.appendChild(editBtn);
+            actions.appendChild(editBtn);
+        } else {
+            actions.appendChild(Object.assign(document.createElement('span'), { className: 'action-spacer' }));
         }
-        headerButton.appendChild(deleteBtn);
+        actions.appendChild(deleteBtn);
 
-        pathologyAccordion.appendChild(accordionItem);
+        sectionBodies[group.key].appendChild(accordionItem);
     });
 
     document.querySelectorAll('.point-name').forEach(el => {

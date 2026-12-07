@@ -259,6 +259,8 @@
         const idx = pathologiesData.findIndex(p => p.name === name);
         const collapseEl = document.getElementById(`collapse-${idx}`);
         if (collapseEl) {
+            const sectionEl = collapseEl.closest('.section-collapse');
+            if (sectionEl) bootstrap.Collapse.getOrCreateInstance(sectionEl, { toggle: false }).show();
             bootstrap.Collapse.getOrCreateInstance(collapseEl, { toggle: false }).show();
             setTimeout(() => collapseEl.closest('.accordion-item')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350);
         }

@@ -742,3 +742,211 @@ p, .page-text, .small-text {
     .modal-dialog.modal-fullscreen-sm-down { margin: 0; }
     .modal-fullscreen-sm-down .modal-body { max-height: none; }
 }
+
+/* --- Разделы главного списка (КР, ОП, ОДых…) --- */
+#pathologyAccordion { display: flex; flex-direction: column; gap: 10px; }
+.path-section {
+    --sec: #3f8a3f;
+    background: #fff;
+    border: 1px solid #e2e8d8;
+    border-left: 4px solid var(--sec);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(40, 60, 30, 0.06);
+    overflow: hidden;
+}
+.section-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: none;
+    background: color-mix(in srgb, var(--sec) 7%, #fff);
+    color: var(--text-dark);
+    text-align: left;
+    font-weight: 600;
+    font-size: 1rem;
+}
+.section-header:hover { background: color-mix(in srgb, var(--sec) 12%, #fff); }
+.section-header:focus-visible { outline: 2px solid var(--sec); outline-offset: -2px; }
+.section-icon {
+    flex: 0 0 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sec);
+    color: #fff;
+    font-size: 1rem;
+}
+.section-title { flex: 1 1 auto; min-width: 0; }
+.section-count {
+    flex: 0 0 auto;
+    min-width: 28px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sec) 15%, #fff);
+    color: color-mix(in srgb, var(--sec) 80%, #000);
+    font-size: 0.8rem;
+    text-align: center;
+}
+.section-chevron { flex: 0 0 auto; color: #7a8a7a; transition: transform 0.2s; }
+.section-header:not(.collapsed) .section-chevron { transform: rotate(180deg); }
+.section-body {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: color-mix(in srgb, var(--sec) 3%, #fbfcf8);
+    border-top: 1px solid #edf1e6;
+}
+
+/* Патология: отдельная плашка, действия в одном столбце справа */
+#pathologyAccordion .path-item {
+    background: #fff;
+    border: 1px solid #e4ead9;
+    border-radius: 9px;
+    overflow: hidden;
+}
+#pathologyAccordion .path-item:last-child { border-bottom: 1px solid #e4ead9; }
+.path-header { display: flex; align-items: stretch; margin: 0; }
+#pathologyAccordion .path-header .accordion-button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    gap: 8px;
+    border-radius: 0;
+}
+#pathologyAccordion .path-item:has(.accordion-collapse.show) {
+    border-color: color-mix(in srgb, var(--sec) 45%, #e4ead9);
+}
+#pathologyAccordion .path-header .accordion-button:not(.collapsed) {
+    background: color-mix(in srgb, var(--sec) 10%, #fff);
+    color: color-mix(in srgb, var(--sec) 75%, #000);
+}
+.path-title { flex: 1 1 auto; min-width: 0; }
+.path-count {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+    color: #7a8a7a;
+    background: #f1f4ec;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-weight: 500;
+}
+.path-actions {
+    flex: 0 0 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px 0 12px;
+    margin-left: 4px;
+    border-left: 1px solid #edf1e6;
+}
+.path-actions .action-spacer { width: 22px; }
+.path-actions .delete-pathology,
+.path-actions .edit-program {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    padding: 0;
+    cursor: pointer;
+    font-size: 1rem;
+}
+.path-actions .delete-pathology { color: #c0574f; }
+.path-actions .delete-pathology:hover { background: #fbe9e7; color: #a33; }
+.path-actions .edit-program:hover { background: var(--accent-soft); }
+#pathologyAccordion .path-item .accordion-body { padding: 8px 12px 10px; border-top: 1px solid #f0f3ea; }
+
+@media (max-width: 575.98px) {
+    .section-header { padding: 11px 12px; gap: 10px; font-size: 0.97rem; }
+    .section-icon { flex-basis: 30px; height: 30px; font-size: 0.9rem; }
+    .section-body { padding: 6px; }
+    .path-actions { flex-basis: 70px; padding: 0 8px 0 10px; }
+}
+
+/* ============================================================
+   Цветовая тема «Нефрит»: светлый холодный фон, белые карточки,
+   глубокий зелёный акцент. Все страницы берут цвета отсюда.
+   ============================================================ */
+:root {
+    --bg: #f1f4f0;
+    --surface: #ffffff;
+    --surface-2: #f7f9f6;
+    --border: #dce5de;
+    --accent: #2f6f55;
+    --accent-dark: #22563f;
+    --accent-soft: #e3f0e8;
+    --muted: #66756d;
+    --text-dark: #1f2d26;
+    --gold: #c39a2c;
+    /* старые переменные — в те же тона */
+    --parchment: var(--bg);
+    --light-parchment: var(--surface-2);
+    --sage: #d5e6dc;
+    --sage-light: #ecf4ef;
+}
+body { background-color: var(--bg); color: var(--text-dark); }
+
+.navbar, .footer {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 6px rgba(31, 45, 38, 0.06);
+}
+.footer { border-top: 1px solid var(--border); border-bottom: none; color: var(--muted); }
+.navbar-brand { color: var(--accent); }
+.nav-link { color: var(--text-dark); }
+.nav-link:hover, .nav-link.active { color: var(--accent); }
+.timer button { color: var(--accent) !important; }
+
+.page-title { color: var(--accent); }
+.btn-primary, .btn-success { background-color: var(--accent); border-color: var(--accent); }
+.btn-primary:hover, .btn-success:hover,
+.btn-primary:focus, .btn-success:focus { background-color: var(--accent-dark); border-color: var(--accent-dark); }
+.btn-outline-secondary { color: var(--accent); border-color: var(--border); background: var(--surface); }
+.btn-outline-secondary:hover, .btn-outline-secondary.active,
+.btn-outline-secondary.show { color: var(--accent-dark); background: var(--accent-soft); border-color: #b9d3c3; }
+.dropdown-item:active { background-color: var(--accent); }
+.form-control:focus, .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(47, 111, 85, 0.15); }
+.quick-search .form-control { border-color: var(--border); }
+
+/* Главная: разделы сами — карточки, общий контейнер без рамки */
+#pathologyAccordion.accordion-scroll { border: none; background: transparent; padding: 0; }
+.path-section { border-color: var(--border); border-left-color: var(--sec); }
+.program-star { color: var(--gold); }
+.point-item:hover,
+#searchResults .point-search-item:hover,
+#commonPointsResult .point-common-item:hover { background-color: var(--accent-soft); }
+.point-edit:hover { color: var(--accent); }
+.point-history-link { color: var(--accent); }
+
+/* Верхние кнопки главной — всегда в один ряд */
+.toolbar { flex-wrap: nowrap; align-items: center; }
+.toolbar .btn { white-space: nowrap; }
+.toolbar .dropdown-menu { font-size: 0.92rem; }
+.toolbar .dropdown-item i { width: 1.3em; display: inline-block; color: var(--accent); }
+
+/* История и прочие аккордеоны */
+.accordion-scroll { border-color: var(--border); background-color: var(--surface-2); }
+.accordion-button.active-user { background-color: var(--accent-soft); color: var(--accent-dark); }
+
+/* Нозоды */
+#nozodAccordion .accordion-item { border-color: var(--border); box-shadow: 0 1px 4px rgba(31, 45, 38, 0.07); }
+#nozodAccordion .accordion-button { background-color: var(--surface-2); }
+#nozodAccordion .accordion-button:not(.collapsed) { background-color: var(--accent-soft); color: var(--accent-dark); }
+#nozodAccordion .accordion-button:focus { box-shadow: 0 0 0 0.15rem rgba(47, 111, 85, 0.2); }
+.nozod-body { background-color: var(--surface-2); }
+.nozode-item.card { border-color: var(--border) !important; box-shadow: 0 1px 3px rgba(31, 45, 38, 0.08); }
+
+/* Нижняя панель вкладок */
+.bottom-tabs { background: var(--surface); border-top-color: var(--border); }
+.bottom-tab { color: var(--muted); }
+.bottom-tab.active { color: var(--accent); }
+.modal-header { border-bottom-color: var(--border); }
+.modal-content { border-color: var(--border); }
+#nozodAccordion .accordion-button .badge { background: var(--accent-soft) !important; color: var(--accent-dark) !important; }
