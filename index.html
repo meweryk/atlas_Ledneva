@@ -72,6 +72,9 @@
                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
             </div>
             <div class="d-flex flex-wrap gap-2 mb-3 toolbar">
+                <button class="btn btn-sm btn-success" id="btn-add-program" title="Собрать свою программу из точек базы">
+                    <i class="bi bi-plus-lg"></i> Программа
+                </button>
                 <button class="btn btn-sm btn-outline-secondary" id="btn-add-point" title="Добавить точку">
                     <i class="bi bi-plus-circle"></i> точка
                 </button>
@@ -508,6 +511,44 @@
             </div>
         </div>
 
+        <!-- Своя программа (патология из точек базы) -->
+        <div class="modal fade" id="programModal" tabindex="-1" aria-labelledby="programModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="programModalTitle">Новая программа</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label fw-semibold" for="programName">Название программы (патологии)</label>
+                        <input type="text" class="form-control" id="programName" maxlength="120"
+                               placeholder="Например: Бессонница — мой курс" autocomplete="off">
+
+                        <label class="form-label fw-semibold mt-3" for="programPointSearch">Добавить точку</label>
+                        <div class="program-search">
+                            <i class="bi bi-search"></i>
+                            <input type="search" class="form-control" id="programPointSearch"
+                                   placeholder="Код или название: E36, Шэнь-мэнь…"
+                                   autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                            <div id="programPointResults" class="list-group program-results" hidden></div>
+                        </div>
+                        <select class="form-select form-select-sm mt-2" id="programFromPathology" aria-label="Добавить все точки из патологии"></select>
+
+                        <div class="d-flex justify-content-between align-items-baseline mt-3 mb-1">
+                            <span class="fw-semibold">Точки программы</span>
+                            <span class="text-muted small" id="programCount"></span>
+                        </div>
+                        <ol class="program-list" id="programPointsList"></ol>
+                        <div class="text-muted small" id="programEmpty">Пока нет точек. Найдите точку по коду или названию выше.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                        <button type="button" class="btn btn-sm btn-success" id="saveProgramBtn">Сохранить</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Модальное окно добавления нозода -->
         <div class="modal fade" id="nozodModal" tabindex="-1" aria-labelledby="nozodModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -584,6 +625,7 @@
     <script src="vendor/bootstrap.bundle.min.js"></script>
     <script src="./js/atlas-ui.js"></script>
     <script src="./js/app.js"></script>
+    <script src="./js/programs.js"></script>
     <script src="./js/nozod.js"></script>
     <script src="./js/offline.js"></script>
     <script>
