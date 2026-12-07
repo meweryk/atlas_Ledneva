@@ -41,7 +41,7 @@
     header.id = 'atlasAlertTitle';
     header.textContent = 'Атлас';
     header.style.cssText = [
-      'padding:14px 18px', 'background:#2d5a2d', 'color:#fff',
+      'padding:14px 18px', 'background:#2f6f55', 'color:#fff',
       'font-weight:600', 'font-size:1.05rem'
     ].join(';');
     
@@ -88,7 +88,7 @@
     btn.type = 'button';
     btn.textContent = label;
     btn.style.cssText = primary ?
-      'background:#2d5a2d;color:#fff;border:none;padding:8px 22px;border-radius:8px;font-size:0.95rem;cursor:pointer;margin-left:8px;' :
+      'background:#2f6f55;color:#fff;border:none;padding:8px 22px;border-radius:8px;font-size:0.95rem;cursor:pointer;margin-left:8px;' :
       'background:#eee;color:#222;border:none;padding:8px 18px;border-radius:8px;font-size:0.95rem;cursor:pointer;';
     return btn;
   }

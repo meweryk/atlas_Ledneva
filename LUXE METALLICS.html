@@ -62,7 +62,8 @@
     #overlayControls {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
       background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 60%, transparent);
-      padding: 28px 12px calc(12px + env(safe-area-inset-bottom));
+      /* Ряд кнопок приподнят над жестовой полосой Android / iOS */
+      padding: 36px 12px calc(34px + env(safe-area-inset-bottom));
     }
     #overlayControls .controls-row {
       display: flex; flex-wrap: nowrap; align-items: center; justify-content: safe center; gap: 8px;
@@ -73,6 +74,15 @@
     @media (max-width: 480px) {
       #overlayControls .controls-row { gap: 6px; }
       #overlayControls .controls-row > button.rounded-full { padding: 8px; }
+    }
+    /* Узкие телефоны (360 px и меньше): все 8 кнопок помещаются без прокрутки */
+    .pick-row > #btnPlay { flex: 1 1 auto; min-width: 0; }
+    @media (max-width: 400px) {
+      .pick-row > #btnPlay { padding-left: 12px; padding-right: 12px; }
+      #overlayControls { padding-left: 6px; padding-right: 6px; }
+      #overlayControls .controls-row { gap: 4px; justify-content: space-between; }
+      #overlayControls .controls-row > button.rounded-full { padding: 7px; }
+      #btnBack { padding: 4px; }
     }
     #btnBack { color: rgba(255,255,255,0.75); padding: 8px; border-radius: 9999px; background: transparent; border: none; cursor: pointer; }
     #btnBack:hover { color: #fff; background: rgba(255,255,255,0.1); }

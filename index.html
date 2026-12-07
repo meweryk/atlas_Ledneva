@@ -10,7 +10,7 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./pictures/icon-192.png">
     <link rel="apple-touch-icon" href="./pictures/icon-192.png">
-    <meta name="theme-color" content="#e8f5e9">
+    <meta name="theme-color" content="#ffffff">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Атлас">
@@ -24,10 +24,10 @@
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
                     <span class="timer-display" id="timerDisplay">00:00</span>
-                    <button class="btn btn-sm p-0 border-0" id="timerStartPause" title="Старт/Пауза" style="background: transparent; color: #2d5a2d;">
+                    <button class="btn btn-sm p-0 border-0" id="timerStartPause" title="Старт/Пауза" style="background: transparent; color: #2f6f55;">
                         <i class="bi bi-play-circle-fill" style="font-size: 1.2rem;"></i>
                     </button>
-                    <button class="btn btn-sm p-0 border-0" id="timerReset" title="Сброс" style="background: transparent; color: #2d5a2d;">
+                    <button class="btn btn-sm p-0 border-0" id="timerReset" title="Сброс" style="background: transparent; color: #2f6f55;">
                         <i class="bi bi-arrow-repeat" style="font-size: 1.2rem;"></i>
                     </button>
                 </div>
@@ -71,29 +71,28 @@
                        placeholder="Найти патологию или точку (E36, Цзу-сань-ли…)"
                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
             </div>
-            <div class="d-flex flex-wrap gap-2 mb-3 toolbar">
+            <div class="d-flex gap-2 mb-3 toolbar">
                 <button class="btn btn-sm btn-success" id="btn-add-program" title="Собрать свою программу из точек базы">
                     <i class="bi bi-plus-lg"></i> Программа
                 </button>
                 <button class="btn btn-sm btn-outline-secondary" id="btn-add-point" title="Добавить точку">
-                    <i class="bi bi-plus-circle"></i> точка
+                    <i class="bi bi-plus-circle"></i> Точка
                 </button>
-                <button class="btn btn-sm btn-outline-secondary" id="btn-export-csv" title="Экспорт в CSV">
-                    <i class="bi bi-file-earmark-spreadsheet"></i> CSV
-                </button>
-                <button class="btn btn-sm btn-outline-secondary" id="btn-import-csv" title="Импорт из CSV">
-                    <i class="bi bi-upload"></i> CSV
-                </button>
-                <input type="file" id="import-file" accept=".csv" style="display: none;">
-                <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Резервная копия всех данных">
-                        <i class="bi bi-shield-check"></i> Копия
+                <div class="dropdown ms-auto">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Экспорт, импорт и резервная копия">
+                        <i class="bi bi-database"></i> Данные
                     </button>
-                    <ul class="dropdown-menu">
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><h6 class="dropdown-header">Таблица CSV</h6></li>
+                        <li><button class="dropdown-item" type="button" id="btn-export-csv"><i class="bi bi-file-earmark-spreadsheet"></i> Экспорт в CSV</button></li>
+                        <li><button class="dropdown-item" type="button" id="btn-import-csv"><i class="bi bi-upload"></i> Импорт из CSV</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Резервная копия</h6></li>
                         <li><button class="dropdown-item" type="button" id="btn-backup-save"><i class="bi bi-save"></i> Сохранить все данные в файл</button></li>
                         <li><button class="dropdown-item" type="button" id="btn-backup-restore"><i class="bi bi-arrow-counterclockwise"></i> Восстановить из файла</button></li>
                     </ul>
                 </div>
+                <input type="file" id="import-file" accept=".csv" style="display: none;">
                 <input type="file" id="backup-file" accept=".json,application/json" style="display: none;">
             </div>
             <div class="accordion accordion-scroll mb-4" id="pathologyAccordion"></div>
