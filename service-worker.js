@@ -6,7 +6,7 @@
 //  - Предзагрузка всех фото из pictures/ через point.json
 // =============================================================
 
-const CACHE_VERSION = 'v5.15';
+const CACHE_VERSION = 'v5.16';
 const STATIC_CACHE_NAME = `atlas-static-${CACHE_VERSION}`;
 const IMAGES_CACHE_NAME = `atlas-images-${CACHE_VERSION}`;
 const DATA_CACHE_NAME = `atlas-data-${CACHE_VERSION}`;
@@ -30,6 +30,7 @@ const STATIC_URLS = [
     './js/app.js',
     './js/star.js',
     './js/nozod.js',
+    './js/offline.js',
     
     // Локальный Bootstrap
     './vendor/bootstrap.min.css',
@@ -43,8 +44,51 @@ const STATIC_URLS = [
     
     // Иконки PWA (если чего-то нет — per-file catch в install это переживёт)
     './pictures/icon-192.png',
-    './pictures/icon-512.png'
+    './pictures/icon-512.png',
+    './pictures/icon-maskable-192.png',
+    './pictures/icon-maskable-512.png'
 ];
+
+// Сеть с ограничением по времени: при плохой связи не ждём минуту,
+// а через NETWORK_TIMEOUT_MS отдаём то, что есть в кеше.
+const NETWORK_TIMEOUT_MS = 4000;
+
+function networkFirst(request, cacheName, fetchOptions) {
+    return new Promise(resolve => {
+        let settled = false;
+        const fromCache = () => caches.match(request, { ignoreSearch: true });
+        const timer = setTimeout(() => {
+            fromCache().then(cached => {
+                if (cached && !settled) {
+                    settled = true;
+                    resolve(cached);
+                }
+            });
+        }, NETWORK_TIMEOUT_MS);
+
+        fetch(request, fetchOptions)
+            .then(response => {
+                if (response && response.ok) {
+                    const clone = response.clone();
+                    caches.open(cacheName).then(c => c.put(request, clone)).catch(() => {});
+                }
+                clearTimeout(timer);
+                if (!settled) {
+                    settled = true;
+                    resolve(response);
+                }
+            })
+            .catch(() => {
+                clearTimeout(timer);
+                fromCache().then(cached => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(cached || Response.error());
+                    }
+                });
+            });
+    });
+}
 
 // ---------- Предзагрузка всех фото из point.json ----------
 // SW не может «прочитать содержимое папки», поэтому берём список
@@ -200,69 +244,25 @@ self.addEventListener('fetch', event => {
         return;
     }
     
-    // ---- 2) point.json — network-first ----
-    if (url.pathname.endsWith('/point.json') || url.pathname.endsWith('point.json')) {
-        event.respondWith(
-            fetch(request, { cache: 'no-cache' })
-            .then(response => {
-                if (response && response.ok) {
-                    const clone = response.clone();
-                    caches.open(DATA_CACHE_NAME).then(c => c.put(request, clone));
-                }
-                return response;
-            })
-            .catch(() => {
-                console.log('[SW Atlas] point.json: сеть недоступна, беру из кеша');
-                return caches.match(request);
-            })
-        );
+    // ---- 2) point.json и nozod.json — network-first с таймаутом ----
+    if (url.pathname.endsWith('/point.json') || url.pathname.endsWith('/nozod.json')) {
+        event.respondWith(networkFirst(request, DATA_CACHE_NAME, { cache: 'no-cache' }));
         return;
     }
-    
-    // ---- 3) nozod.json — network-first ----
-    if (url.pathname.endsWith('/nozod.json') || url.pathname.endsWith('nozod.json')) {
-        event.respondWith(
-            fetch(request, { cache: 'no-cache' })
-            .then(response => {
-                if (response && response.ok) {
-                    const clone = response.clone();
-                    caches.open(DATA_CACHE_NAME).then(c => c.put(request, clone));
-                }
-                return response;
-            })
-            .catch(() => {
-                console.log('[SW Atlas] nozod.json: сеть недоступна, беру из кеша');
-                return caches.match(request);
-            })
-        );
-        return;
-    }
-    
-    // ---- 4) Навигационные запросы (HTML) ----
+
+    // ---- 4) Навигационные запросы (HTML) — network-first с таймаутом ----
     if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {
         event.respondWith(
-            fetch(request)
-            .then(response => {
-                if (response && response.ok && response.type === 'basic') {
-                    const clone = response.clone();
-                    caches.open(STATIC_CACHE_NAME).then(c => c.put(request, clone));
-                }
-                return response;
-            })
-            .catch(() => {
-                console.log('[SW Atlas] Навигация офлайн, ищу в кеше:', url.pathname);
-                return caches.match(request).then(cached => {
-                    if (cached) return cached;
-                    // Пробуем декодировать %20 в имени файла
-                    const decoded = decodeURIComponent(url.pathname);
-                    return caches.match(new URL(decoded, self.location.origin).pathname)
-                        .then(cached2 => cached2 || caches.match(FALLBACK_HTML));
-                });
+            networkFirst(request, STATIC_CACHE_NAME).then(response => {
+                if (response && response.type !== 'error') return response;
+                // Пробуем декодировать %20 в имени файла, затем — главная страница
+                const decoded = decodeURIComponent(url.pathname);
+                return caches.match(decoded).then(c => c || caches.match(FALLBACK_HTML));
             })
         );
         return;
     }
-    
+
     // ---- 5) Все остальные same-origin ресурсы — stale-while-revalidate ----
     event.respondWith(
         caches.match(request).then(cached => {
