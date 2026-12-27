@@ -26,6 +26,7 @@
         './js/programs.js',
         './js/foll.js',
         './js/guard.js',
+        './js/lakes.js',
         './js/splash.js',
         './js/sw-register.js',
         './js/luxe.js',

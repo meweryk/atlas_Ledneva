@@ -1364,7 +1364,65 @@
     // Открыто из Атласа с автозапуском — «назад» возвращает в Атлас,
     // иначе — на первый экран синтезатора.
     const launchedFromAtlas = new URLSearchParams(location.search).get('autoPlay') === '1';
+    // «Назад» прячет картину, а звук продолжается, пока его не выключат
+    const atlas = (() => { try { return window.parent !== window ? window.parent.Lakes : null; } catch (e) { return null; } })();
+    let fromNozod = launchedFromAtlas;
+
+    function leaveShow() {
+      if (isMicActive || vizMode === 'mic' || !isPlaying) { exitShow(); return; }   // микрофон в фоне не слушаем
+      fullscreenOverlay.classList.add('opacity-0', 'pointer-events-none');
+      appInterface.classList.remove('opacity-0');
+      if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; }
+      if (isInfoOpen) toggleInfoDrawer();
+      playlistPanel.classList.add('hidden');
+      updateNow();
+    }
+    function resumeShow() {
+      fullscreenOverlay.classList.remove('opacity-0', 'pointer-events-none');
+      appInterface.classList.add('opacity-0');
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      renderFluid();
+      updateNow();
+    }
+    const showVisible = () => !fullscreenOverlay.classList.contains('opacity-0');
+    const nowTitle = () => isFileActive && currentFileName ? currentFileName : `Частоты: ${parseFrequencies().length}`;
+
+    // Строка «сейчас звучит» на первом экране озёр
+    const nowBar = document.getElementById('nowBar');
+    function updateNow() {
+      nowBar.hidden = !isPlaying || showVisible();
+      if (!nowBar.hidden) document.getElementById('nowTitle').textContent = nowTitle();
+    }
+    document.getElementById('nowOpen').addEventListener('click', resumeShow);
+    document.getElementById('nowStop').addEventListener('click', () => { exitShow(); updateNow(); });
+
+    window.LakesApp = {
+      playing: () => isPlaying && !isMicActive,
+      title: nowTitle,
+      leave: () => { if (showVisible()) leaveShow(); else if (isMicActive) stopMicrophone(); },
+      enter: () => { fromNozod = false; if (isPlaying) resumeShow(); },
+      stop: () => { exitShow(); updateNow(); },
+      start: freqs => {
+        fromNozod = true;
+        freqInput.value = freqs;
+        updateTable();
+        launchShow('text');
+        updateNow();
+      }
+    };
+    if (atlas) {
+      document.querySelectorAll('.atlas-tabs a[href*="#"]').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault();
+        const page = a.getAttribute('href').split('#')[1];
+        if (page) atlas.hide(page);
+      }));
+    }
+
     btnBack.addEventListener('click', () => {
+      if (atlas) {
+        if (fromNozod) atlas.hide(); else leaveShow();
+        return;
+      }
       if (launchedFromAtlas && typeof goBackToAtlas === 'function') goBackToAtlas();
       else exitShow();
     });

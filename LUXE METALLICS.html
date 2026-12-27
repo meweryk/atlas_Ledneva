@@ -62,6 +62,12 @@
     }
     .atlas-tabs a i { font-size: 1.25rem; line-height: 1; }
     .atlas-tabs a.active { color: #fbbf24; font-weight: 600; }
+    .now-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 41; display: flex; gap: 6px; width: min(94vw, 460px); padding: 5px; border-radius: 14px; background: linear-gradient(180deg, rgba(38,92,98,0.97), rgba(13,52,58,0.97)); border: 1px solid rgba(127,224,214,0.35); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 20px rgba(0,0,0,0.45); }
+    .now-bar[hidden] { display: none; }
+    .now-bar button { min-height: 40px; padding: 0 14px; border-radius: 10px; color: #e6f5f3; white-space: nowrap; cursor: pointer; }
+    #nowOpen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+    #nowOpen span { overflow: hidden; text-overflow: ellipsis; }
+    #nowStop { background: rgba(251,191,36,0.18); color: #fcd34d; font-weight: 600; }
     /* Кнопки экрана показа — одним рядом внизу */
     #overlayControls {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -226,6 +232,12 @@
       </div>
     </div>
   </main>
+
+  <!-- Звук идёт, а картина спрятана -->
+  <div id="nowBar" class="now-bar" role="group" aria-label="Сейчас звучит" hidden>
+    <button type="button" id="nowOpen" title="Вернуться к картине"><i class="bi bi-music-note-beamed"></i><span id="nowTitle"></span></button>
+    <button type="button" id="nowStop"><i class="bi bi-stop-fill"></i> Стоп</button>
+  </div>
 
   <!-- Разделы Атласа -->
   <nav class="atlas-tabs" aria-label="Разделы">

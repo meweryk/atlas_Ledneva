@@ -1263,7 +1263,7 @@ function showPointCard(pathology, point) {
             img.addEventListener('error', () => {
                 const ph = document.createElement('div');
                 ph.className = 'img-missing d-flex align-items-center justify-content-center text-muted';
-                ph.style.cssText = 'min-height:180px;background:#f1f3f5;border-radius:6px;font-size:0.9rem;';
+                ph.style.cssText = 'min-height:180px;background:var(--surface-2);border-radius:6px;font-size:0.9rem;';
                 ph.textContent = 'Фото пока нет';
                 img.replaceWith(ph);
             }, { once: true });
@@ -1320,7 +1320,7 @@ function showPointCard(pathology, point) {
         const measurementSection = document.createElement('div');
         measurementSection.id = 'modalMeasurementSection';
         measurementSection.className = 'mt-3 p-2 border rounded';
-        measurementSection.style.background = '#f8f9fa';
+        measurementSection.style.background = 'var(--surface-2)';
 
         let hint;
         if (!activeUser) {
@@ -2500,7 +2500,7 @@ function showUserRecords(userId) {
                 html += `
                     <div class="record-row mb-2 p-1 border rounded" data-record-id="${escapeHtml(rec.id)}">
                         <div class="d-flex flex-wrap gap-1 align-items-center">
-                            <span class="point-history-link me-2" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" style="cursor:pointer; color:#0d6efd; text-decoration:underline;">
+                            <span class="point-history-link me-2" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" style="cursor:pointer; text-decoration:underline;">
                                 <strong>${escapeHtml(shortName)}</strong> <span class="text-muted">(${time})</span>
                             </span>
                             <div class="d-flex flex-wrap gap-1 ms-auto align-items-center">
@@ -2677,7 +2677,7 @@ function ensureChartStyles() {
             box-shadow: 0 2px 6px rgba(8,145,178,0.35); }
         .chart-date-pill.has-data.active { background: #0e7490; border-color: #0e7490; }
         .chart-container {
-            width: 100%; background: #fff; border: 1px solid #e5e7eb;
+            width: 100%; background: #eef6f5; border: 1px solid #b9d5d2;
             border-radius: 8px; padding: 8px; overflow-x: auto;
         }
         .chart-legend {

@@ -41,6 +41,8 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+    // Рамка цвета шкалы на тёмном фоне; «чёрный» диапазон показываем серым
+    const tone = c => c.fill === '#1f2937' ? '#9fb3b5' : c.fill;
     const label = it => it.m.code + it.p.n;
     const nameOf = (it, s) => (s === 'r' && it.p.nameR) ? it.p.nameR : it.p.name;
     const recName = it => `${label(it)} ${it.p.name}`.replace(/\//g, '⁄');
@@ -203,8 +205,8 @@
     function paintInput(el) {
         const v = el.value.trim();
         const c = v !== '' ? getFolColor(Math.round(parseFloat(v))) : null;
-        el.style.borderColor = c ? c.stroke : '';
-        el.style.boxShadow = c ? `inset 0 -4px 0 ${c.fill}` : '';
+        el.style.borderColor = c ? tone(c) : '';
+        el.style.boxShadow = c ? `inset 0 -4px 0 ${tone(c)}` : '';
     }
 
     function render() {
@@ -262,7 +264,7 @@
                 const n = val?.[s];
                 if (n === null || n === undefined) return '';
                 const c = getFolColor(Math.round(n));
-                return `<span class="foll-chip" style="border-color:${c ? c.stroke : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}</span>`;
+                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}</span>`;
             };
             return `<button type="button" class="foll-row${i === index ? ' active' : ''}" data-i="${i}"${i === index ? ' aria-current="true"' : ''}>` +
                 `<b>${esc(label(it))}</b><span>${esc(nameOf(it, side))}</span>${chip('l')}${chip('r')}</button>`;
