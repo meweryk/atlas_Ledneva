@@ -339,7 +339,8 @@
     }
 
     // ---------- Запись показаний ----------
-    function save() {
+    // auto: замер записан прибором сам, переход к следующей точке делает device.js
+    function save(auto) {
         const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
         if (!user) {
             alert('Сначала добавьте пользователя на вкладке «История»: показания сохраняются за ним.');
@@ -377,6 +378,7 @@
         readValues();
         render();
         showToast(`${label(cur)}: показания записаны`);
+        if (auto !== true) step(1);   // записали кнопкой — сразу следующая точка с чистыми полями
         return true;
     }
 
@@ -387,17 +389,18 @@
     const target = () => (drops = {}, list.length) ? { p: list[index].p, side, text: `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
     // Поймано значение: показываем в поле
     function fill(t, value, drop) {
-        if (!here(t)) return;
+        if (!here(t)) return false;
         $(FIELD[t.side]).value = value;
         paintInput($(FIELD[t.side]));
         drops[t.side] = { v: value, d: drop || null };
+        return true;
     }
-    // Щуп убрали: записываем. Возвращает true или причину, почему не записано
+    // Щуп убрали, включена автоматическая запись. Возвращает true или причину, почему не записано
     function commit(t, value, drop) {
         if (!here(t)) { drops = {}; return `${t.text}: во время замера выбрали другую точку, не записано`; }
         fill(t, value, drop);
         if (!(typeof getActiveUser === 'function' && getActiveUser())) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
-        return save() === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
+        return save(true) === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
     }
     const next = t => { if (here(t)) step(1); };
 
@@ -472,6 +475,7 @@
         });
         document.addEventListener('keydown', e => {
             if ($('follPage').style.display === 'none' || $('follDialog').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && ['follValE', 'follValL', 'follValR'].some(id => $(id).value !== '')) { e.preventDefault(); save(); }
             if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
             if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
         });

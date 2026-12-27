@@ -59,10 +59,15 @@
             if (!r) { show(null); say(M.K ? 'Готов. Коснитесь точки щупом.' : ''); return; }
             show(r.value);
             if (!tg) return;
+            const text = r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), kind = r.drop ? 'warn' : 'ok';
+            if (!$('devNext').checked) {
+                say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. Нажмите «Записать» или измерьте ещё раз.' : tg.text + ': выбрали другую точку, значение не сохранено', kind);
+                return;
+            }
             const res = window.Foll.commit(tg, r.value, r.drop);
             if (res !== true) { say(res, 'warn'); return; }
-            say(tg.text + ': записано ' + r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), r.drop ? 'warn' : 'ok');
-            if ($('devNext').checked) window.Foll.next(tg);
+            say(tg.text + ': записано ' + text, kind);
+            window.Foll.next(tg);
         }
     });
 
@@ -121,8 +126,8 @@
     $('devCal').addEventListener('click', () => {
         if (M.calibrate()) { put('k', JSON.stringify([today(), M.K])); } else say('Нет сигнала. Замкните электроды плотнее и нажмите ещё раз.', 'warn');
     });
-    $('devNext').checked = get('next') === '1';
-    $('devNext').addEventListener('change', e => put('next', e.target.checked ? '1' : '0'));
+    $('devNext').checked = get('auto') === '1';
+    $('devNext').addEventListener('change', e => put('auto', e.target.checked ? '1' : '0'));
     // Пробел во время касания фиксирует значение, как в AlfaMain
     document.addEventListener('keydown', e => {
         if (e.code !== 'Space' || !M.touch || !visible()) return;
@@ -131,6 +136,11 @@
 
     // Калибровка действует до конца дня
     try { const [d, k] = JSON.parse(get('k')) || []; if (d === today() && k > 150) M.K = k; } catch (e) { /* калибровки нет */ }
+    // Атлас открыт программой прибора — подключаемся без нажатий
+    if (new URLSearchParams(location.search).has('pribor')) {
+        put('on', '1');
+        history.replaceState(null, '', location.pathname + location.hash);
+    }
     window.FollDevice = { resume() { if (get('on') === '1' && !es) connect(); } };
     paint();
 })();
