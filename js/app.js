@@ -177,6 +177,7 @@ function cleanHistory(h) {
                 measurements: {
                     ...m,
                     elediya: safeNumber(m.elediya), folLeft: safeNumber(m.folLeft), folRight: safeNumber(m.folRight),
+                    ...(m.dropLeft ? { dropLeft: safeNumber(m.dropLeft) } : {}), ...(m.dropRight ? { dropRight: safeNumber(m.dropRight) } : {}),
                     saved: !!m.saved
                 }
             };

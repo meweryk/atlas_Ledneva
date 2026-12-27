@@ -25,6 +25,8 @@
         './js/offline.js',
         './js/programs.js',
         './js/foll.js',
+        './js/voll-meter.js',
+        './js/device.js',
         './js/guard.js',
         './js/lakes.js',
         './js/splash.js',
