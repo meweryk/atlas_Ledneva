@@ -927,7 +927,10 @@ function renderAccordion() {
     const sectionBodies = {};
     const sectionCounts = {};
     const groups = pathologiesData.map(p => classifyPathology(p));
-    groups.forEach(g => { sectionCounts[g.key] = (sectionCounts[g.key] || 0) + 1; });
+    // Встроенный «Метод Фолля» целиком живёт на вкладке «Фолль», на главной его нет.
+    // Свои программы, сохранённые в этот раздел, остаются видны.
+    const isFollTab = p => !!window.Foll && window.Foll.isLegacy(p.name);
+    groups.forEach((g, i) => { if (!isFollTab(pathologiesData[i])) sectionCounts[g.key] = (sectionCounts[g.key] || 0) + 1; });
 
     const allSections = getAllSections();
     const domIdByKey = {};
@@ -964,6 +967,7 @@ function renderAccordion() {
     });
 
     pathologiesData.forEach((pathology, pathIdx) => {
+        if (isFollTab(pathology)) return;
         const group = groups[pathIdx];
         const itemId = `collapse-${pathIdx}`;
         const headingId = `heading-${pathIdx}`;
@@ -1161,6 +1165,11 @@ function handleSaveMeasurement(pathology, point, checkBtn) {
 
 // ========== КАРТКА ТОЧКИ ==========
 function showPointCard(pathology, point) {
+    // Раздел «Метод Фолля» живёт на вкладке «Фолль»: там рисунок, описание и показания
+    if (window.Foll && window.Foll.isLegacy(pathology?.name)) {
+        window.Foll.open(point.name);
+        return;
+    }
     const titleEl = document.getElementById('viewPointTitle');
     const dispEl = document.getElementById('viewDispersion');
     const descEl = document.getElementById('viewDescription');
@@ -2880,6 +2889,10 @@ function renderFolChart(userId) {
         el.addEventListener('click', () => {
             const pointName = el.getAttribute('data-point-name');
             const pathologyName = el.getAttribute('data-pathology');
+            if (window.Foll && pathologyName.startsWith(window.Foll.PREFIX)) {
+                window.Foll.open(pointName);
+                return;
+            }
             const pathology = findPathology(pathologyName);
             const point = findPointInPathology(pathology, pointName)
                 || pathology?.point.find(p => p.name.split('/')[0].trim() === pointName.split('/')[0].trim());
