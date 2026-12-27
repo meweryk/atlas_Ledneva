@@ -1406,3 +1406,10 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
 /* Прибор подключён: описание коротко (нажатие раскрывает), место отдаём списку точек */
 .foll-card:has(.foll-device.is-on) .foll-info:not([aria-expanded="true"]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 0; border-bottom: 6px solid transparent; background-clip: border-box; }
 .foll-card:has(.foll-device.is-on) .foll-info[hidden] { display: none; }
+/* Карточка с прибором — плотнее, чтобы список точек оставался виден */
+.foll-card:has(.foll-device.is-on) .foll-mer, .foll-card:has(.foll-device.is-on) .foll-other:not([hidden]) { display: inline; margin: 0 8px 0 0; }
+.foll-card:has(.foll-device.is-on) p { margin: 2px 0 6px; }
+.foll-device.is-on { padding: 5px 8px; margin-bottom: 4px; }
+.dev-live { margin-bottom: 4px; }
+.dev-state { min-height: 1.25em; }
+.dev-tools .btn { min-height: 28px; padding: 2px 10px; font-size: 0.82rem; }

@@ -2821,13 +2821,13 @@ function renderFolChart(userId) {
         if (!byPoint[rec.pointName]) {
             byPoint[rec.pointName] = {
                 pointName: rec.pointName, pathologyName: rec.pathologyName,
-                left: null, right: null, timestamp: rec.timestamp
+                left: null, right: null, dropL: null, dropR: null, timestamp: rec.timestamp
             };
         }
         const m = rec.measurements;
         if (m) {
-            if (m.folLeft !== null && m.folLeft !== undefined) byPoint[rec.pointName].left = m.folLeft;
-            if (m.folRight !== null && m.folRight !== undefined) byPoint[rec.pointName].right = m.folRight;
+            if (m.folLeft !== null && m.folLeft !== undefined) { byPoint[rec.pointName].left = m.folLeft; byPoint[rec.pointName].dropL = m.dropLeft; }
+            if (m.folRight !== null && m.folRight !== undefined) { byPoint[rec.pointName].right = m.folRight; byPoint[rec.pointName].dropR = m.dropRight; }
         }
     });
 
@@ -2839,18 +2839,19 @@ function renderFolChart(userId) {
     }
 
     // ===== SVG-геометрия =====
-    const padding = { top: 24, right: 16, bottom: 100, left: 42 };
-    const chartH = 300;
-    const minGroupW = 58;
+    const padding = { top: 18, right: 12, bottom: points.length > 5 ? 52 : 36, left: 32 };
+    const chartH = 170;
+    const minGroupW = 40, maxGroupW = 64;
     const minWidth = padding.left + padding.right + points.length * minGroupW;
-    const width = Math.max(container.clientWidth || 0, minWidth, 320);
+    // График не растягивается на весь экран: столбики стоят рядом, их легко сравнить
+    const width = Math.max(Math.min(container.clientWidth || 0, padding.left + padding.right + points.length * maxGroupW), minWidth, 320);
     const height = chartH + padding.top + padding.bottom;
     const innerW = width - padding.left - padding.right;
 
     const maxVal = 100;
-    const yTicks = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+    const yTicks = [0, 20, 40, 60, 80, 100];
     const groupW = innerW / points.length;
-    const barW = Math.min(groupW * 0.32, 22);
+    const barW = Math.min(groupW * 0.32, 15);
     const gap = Math.max(3, groupW * 0.06);
     const pairW = barW * 2 + gap;
     const baseY = padding.top + chartH;
@@ -2859,7 +2860,7 @@ function renderFolChart(userId) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="display:block; font-family: system-ui, -apple-system, sans-serif;">`;
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="display:block; margin:0 auto; font-family: system-ui, -apple-system, sans-serif;">`;
 
     // Сетка
     yTicks.forEach(val => {
@@ -2899,13 +2900,13 @@ function renderFolChart(userId) {
         // Левый столбик (позиция «Л»)
         svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - leftH).toFixed(1)}" width="${barW.toFixed(1)}" height="${leftH.toFixed(1)}" fill="${leftColors.fill}" stroke="${leftColors.stroke}" stroke-width="1" rx="2" />`;
         if (hasLeft) {
-            svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY - leftH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}</text>`;
+            svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY - leftH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}${p.dropL ? "↓" : ""}</text>`;
         }
 
         // Правый столбик (позиция «П»)
         svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - rightH).toFixed(1)}" width="${barW.toFixed(1)}" height="${rightH.toFixed(1)}" fill="${rightColors.fill}" stroke="${rightColors.stroke}" stroke-width="1" rx="2" />`;
         if (hasRight) {
-            svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY - rightH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}</text>`;
+            svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY - rightH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}${p.dropR ? "↓" : ""}</text>`;
         }
 
         // Короткая метка Л/П под столбиком
@@ -2914,7 +2915,7 @@ function renderFolChart(userId) {
 
         // Подпись точки (короткий код) — кликабельная
         const shortName = shortPointLabel(p.pointName);
-        const labelY = baseY + 30;
+        const labelY = baseY + 26;
         const safeName = esc(shortName);
         const safeFull = esc(p.pointName);
         const safePath = esc(p.pathologyName);
@@ -2940,7 +2941,7 @@ function renderFolChart(userId) {
             <span><span class="swatch" style="background:#ef4444; border-color:#991b1b;"></span>81–100</span>
         </div>
         <div style="text-align:center; font-size:11px; color:#64748b; margin-top:6px;">
-            Л — левая сторона, П — правая сторона · цвет по шкале КИП Фолля
+            Л — левая сторона, П — правая сторона · ↓ было падение стрелки · цвет по шкале КИП Фолля
         </div>`;
 
     // ===== Клик по метке точки → карточка точки =====
