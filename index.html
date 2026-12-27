@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- Защита: выполняются только скрипты из файлов сайта. Код прямо в странице и onclick=… браузер не запустит. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self'; object-src 'none'; frame-src 'self'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: data: http://127.0.0.1:47201; worker-src 'self'; object-src 'none'; frame-src 'self'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <script src="./js/guard.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
@@ -496,6 +496,17 @@
                         <p><b class="foll-where" id="follWhere"></b> <span id="follLoc"></span> <button type="button" class="foll-scheme" id="follScheme" hidden>Схема</button></p>
                         <button type="button" class="foll-info" id="follInfo" aria-expanded="false" title="Показать описание полностью" hidden></button>
                         <div class="foll-read" id="follRead" title="По шкале Фолля. Это не диагноз" hidden></div>
+                        <div class="foll-device" id="follDevice" hidden>
+                            <div class="dev-live" id="devLive" hidden>
+                                <span class="dev-dot" id="devDot"></span><b class="dev-val" id="devVal">–</b>
+                                <div class="dev-main"><div class="dev-bar"><i id="devFill"></i></div><div class="dev-state" id="devState" role="status"></div></div>
+                            </div>
+                            <div class="dev-tools">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="devConnect">Подключить прибор</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="devCal" title="Замкните электроды и нажмите">Калибровка</button>
+                                <label><input type="checkbox" id="devNext"> сразу к следующей точке</label>
+                            </div>
+                        </div>
                         <div class="foll-vals">
                             <button type="button" class="btn btn-outline-secondary" id="follPrev" aria-label="Назад" title="Назад"><i class="bi bi-arrow-left"></i></button>
                             <label class="foll-val foll-val-e"><span>Эледия</span><input type="number" inputmode="decimal" step="any" class="form-control" id="follValE" aria-label="Показание прибора Эледия"></label>
@@ -723,6 +734,8 @@
     <script src="./js/programs.js"></script>
     <script src="./js/nozod.js"></script>
     <script src="./js/foll.js"></script>
+    <script src="./js/voll-meter.js"></script>
+    <script src="./js/device.js"></script>
     <script src="./js/lakes.js"></script>
     <script src="./js/offline.js"></script>
     <script src="./js/android.js"></script>

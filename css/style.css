@@ -1386,3 +1386,23 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
     .foll-rotate { top: 2px; height: 32px; }
 }
 @media (max-width: 767.98px) and (max-height: 720px) { .foll-card:has(.foll-info[aria-expanded="true"]) p { display: block; } }
+
+/* Прибор Фолля */
+.foll-device { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
+.foll-device[hidden], .dev-live[hidden] { display: none; }
+.dev-live { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.dev-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff7a6b; }
+.dev-dot.is-ok { background: #4fd39a; }
+.dev-val { flex: none; min-width: 1.4em; font-size: 2rem; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; color: #ffe2a0; }
+.dev-main { flex: 1; min-width: 0; }
+.dev-bar { height: 8px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .35); }
+.dev-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2ba39b, #f3c969); }
+.dev-state { min-height: 2.5em; margin-top: 3px; font-size: 0.82rem; line-height: 1.25; }
+.dev-state.is-ok { color: #6fe3b0; }
+.dev-state.is-warn { color: #ffb48c; }
+.dev-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.82rem; }
+.foll-device:not(.is-on) .dev-tools > :not(#devConnect) { display: none; }
+.dev-tools label { display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; }
+/* Прибор подключён: описание коротко (нажатие раскрывает), место отдаём списку точек */
+.foll-card:has(.foll-device.is-on) .foll-info:not([aria-expanded="true"]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 0; border-bottom: 6px solid transparent; background-clip: border-box; }
+.foll-card:has(.foll-device.is-on) .foll-info[hidden] { display: none; }

@@ -112,7 +112,7 @@
             const key = legacy ? recName(same) : r.pointName;
             const old = values[key];
             if (!old || old.t <= r.timestamp) {
-                values[key] = { t: r.timestamp, id: r.id, e: r.measurements?.elediya ?? null, l: r.measurements?.folLeft ?? null, r: r.measurements?.folRight ?? null };
+                values[key] = { t: r.timestamp, id: r.id, e: r.measurements?.elediya ?? null, l: r.measurements?.folLeft ?? null, r: r.measurements?.folRight ?? null, dl: r.measurements?.dropLeft ?? null, dr: r.measurements?.dropRight ?? null };
             }
         });
     }
@@ -266,7 +266,7 @@
                 const n = val?.[s];
                 if (n === null || n === undefined) return '';
                 const c = getFolColor(Math.round(n));
-                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}</span>`;
+                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}${val['d' + s] ? '↓' : ''}</span>`;
             };
             return `<button type="button" class="foll-row${i === index ? ' active' : ''}" data-i="${i}"${i === index ? ' aria-current="true"' : ''}>` +
                 `<b>${esc(label(it))}</b><span>${esc(nameOf(it, side))}</span>${chip('l')}${chip('r')}</button>`;
@@ -331,8 +331,9 @@
     function readingLine(v) {
         const has = x => x !== null && x !== undefined;
         const out = [];
-        if (has(v.l)) out.push(`Л ${v.l}: ${readingText(v.l)}`);
-        if (has(v.r)) out.push(`П ${v.r}: ${readingText(v.r)}`);
+        const fall = d => d ? `, падение на ${d}` : '';
+        if (has(v.l)) out.push(`Л ${v.l}: ${readingText(v.l)}${fall(v.dl)}`);
+        if (has(v.r)) out.push(`П ${v.r}: ${readingText(v.r)}${fall(v.dr)}`);
         if (has(v.l) && has(v.r) && Math.abs(v.l - v.r) > 5) out.push(`разница сторон ${Math.round(Math.abs(v.l - v.r))}`);
         return out.join(' · ');
     }
@@ -352,6 +353,13 @@
 
         const cur = list[index];
         const measurements = { elediya: e, folLeft: l, folRight: r, saved: true };
+        // Падение стрелки остаётся, пока само показание не исправили вручную
+        const was = values[recName(cur)] || {};
+        const dl = drops.l && drops.l.v === l ? drops.l.d : was.l === l ? was.dl : null;
+        const dr = drops.r && drops.r.v === r ? drops.r.d : was.r === r ? was.dr : null;
+        if (dl) measurements.dropLeft = dl;
+        if (dr) measurements.dropRight = dr;
+        drops = {};
         let id = values[recName(cur)]?.id;
         if (!id) {
             const rec = addRecord({
@@ -369,13 +377,36 @@
         readValues();
         render();
         showToast(`${label(cur)}: показания записаны`);
+        return true;
     }
+
+    // ---------- Прибор (device.js) ----------
+    let drops = {};   // падение стрелки из текущего замера, ещё не записанное
+    const FIELD = { l: 'follValL', r: 'follValR' };
+    const here = t => list[index] && list[index].p === t.p && side === t.side;
+    const target = () => (drops = {}, list.length) ? { p: list[index].p, side, text: `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
+    // Поймано значение: показываем в поле
+    function fill(t, value, drop) {
+        if (!here(t)) return;
+        $(FIELD[t.side]).value = value;
+        paintInput($(FIELD[t.side]));
+        drops[t.side] = { v: value, d: drop || null };
+    }
+    // Щуп убрали: записываем. Возвращает true или причину, почему не записано
+    function commit(t, value, drop) {
+        if (!here(t)) { drops = {}; return `${t.text}: во время замера выбрали другую точку, не записано`; }
+        fill(t, value, drop);
+        if (!(typeof getActiveUser === 'function' && getActiveUser())) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
+        return save() === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
+    }
+    const next = t => { if (here(t)) step(1); };
 
     // ---------- Внешние вызовы ----------
     async function show() {
         if (!(await load())) return;
         readValues();
         render();
+        window.FollDevice?.resume();
     }
 
     // Открыть точку из «Истории» по имени записи («Лф3 КИП …»)
@@ -447,5 +478,5 @@
     }
 
     init();
-    window.Foll = { show, open, isLegacy, PREFIX };
+    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next };
 })();
