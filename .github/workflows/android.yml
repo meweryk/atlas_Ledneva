@@ -13,11 +13,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# По умолчанию только чтение; права на публикацию есть лишь у задания publish.
+# Действия закреплены по точному коммиту: подмена тега не попадёт в сборку.
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  actions: write      # удалить служебный архив сайта после публикации
 
 concurrency:
   group: site-${{ github.ref }}
@@ -30,15 +29,17 @@ jobs:
     outputs:
       ready: ${{ steps.site.outputs.ready }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -106,7 +107,7 @@ jobs:
           cat dl/version.json
           echo "ready=1" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: steps.site.outputs.ready == '1'
         with:
           path: ${{ runner.temp }}/site
@@ -115,13 +116,18 @@ jobs:
   publish:
     needs: apk
     if: needs.apk.outputs.ready == '1'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: write      # удалить служебный архив сайта после публикации
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         id: pages
 
       # Архив сайта (в нём APK) сразу убираем, чтобы его нельзя было скачать из Actions

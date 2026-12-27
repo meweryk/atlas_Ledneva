@@ -96,7 +96,7 @@
     }
 
     function readValues() {
-        values = {};
+        values = Object.create(null);
         const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
         if (!user) return;
         const today = new Date().toDateString();
@@ -262,7 +262,7 @@
                 const n = val?.[s];
                 if (n === null || n === undefined) return '';
                 const c = getFolColor(Math.round(n));
-                return `<span class="foll-chip" style="border-color:${c ? c.stroke : '#999'}">${s === 'l' ? 'Л' : 'П'} ${n}</span>`;
+                return `<span class="foll-chip" style="border-color:${c ? c.stroke : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}</span>`;
             };
             return `<button type="button" class="foll-row${i === index ? ' active' : ''}" data-i="${i}"${i === index ? ' aria-current="true"' : ''}>` +
                 `<b>${esc(label(it))}</b><span>${esc(nameOf(it, side))}</span>${chip('l')}${chip('r')}</button>`;

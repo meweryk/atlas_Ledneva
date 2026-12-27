@@ -36,6 +36,11 @@ const STATIC_URLS = [
     './pictures/splash-bg.webp',
     './js/programs.js',
     './js/foll.js',
+    './js/guard.js',
+    './js/splash.js',
+    './js/sw-register.js',
+    './js/luxe.js',
+    './js/luxe-start.js',
     './js/android.js',
     './foll.json',
     
@@ -233,6 +238,8 @@ self.addEventListener('fetch', event => {
     
     // ---- Cross-origin (Google Fonts и т. п.) ----
     if (url.origin !== self.location.origin) {
+        // В офлайн-копию попадают только шрифты: чужие файлы не должны забивать память
+        if (!/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
         event.respondWith(
             caches.match(request).then(cached => {
                 if (cached) return cached;
