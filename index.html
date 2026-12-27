@@ -459,10 +459,15 @@
             <div id="follBody" hidden>
                 <div class="foll-bar">
                     <h1 class="page-title">Фолль</h1>
+                    <div class="btn-group btn-group-sm" id="follSections" role="group" aria-label="Раздел">
+                        <button type="button" class="btn btn-outline-secondary active" data-section="measure" aria-pressed="true">Замеры</button>
+                        <button type="button" class="btn btn-outline-secondary" data-section="results" aria-pressed="false">Результаты</button>
+                    </div>
                     <div class="btn-group btn-group-sm" id="follModes" role="group" aria-label="Режим">
                         <button type="button" class="btn btn-outline-secondary" data-mode="kip" title="Контрольные измерительные пункты">КИП</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="sp" title="Контрольные и суммарные точки">КИП+СП</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="meridian">Меридианы</button>
+                        <button type="button" class="btn btn-outline-secondary" data-mode="zone" title="Рука–рука, нога–нога, левая и правая сторона">Зоны</button>
                     </div>
                     <div class="foll-meridian" id="follMeridianRow" hidden>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="follMerPrev" aria-label="Предыдущий меридиан"><i class="bi bi-chevron-left"></i></button>
@@ -476,6 +481,7 @@
                 </div>
                 <div class="foll-grid" id="follGrid">
                     <div class="foll-stage">
+                        <div class="foll-zone" id="follZone" hidden></div>
                         <div class="btn-group btn-group-sm" id="follViews" role="group" aria-label="Рисунок" hidden></div>
                         <figure class="foll-panel" id="follPanel1">
                             <figcaption><b class="foll-panel-limb"></b><span class="foll-panel-side"></span>
@@ -516,6 +522,28 @@
                             <button type="button" class="btn btn-outline-secondary" id="follNext" aria-label="Дальше" title="Дальше"><i class="bi bi-arrow-right"></i></button>
                         </div>
                     </section>
+                </div>
+                <div class="foll-results" id="follResults" hidden>
+                    <div class="res-tools" id="resTools">
+                        <b id="resUser"></b>
+                        <label>Дата <select class="form-select form-select-sm" id="resDay"></select></label>
+                        <label>Сравнить с <select class="form-select form-select-sm" id="resCmp"></select></label>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="resPrint"><i class="bi bi-printer"></i> Печать</button>
+                    </div>
+                    <p class="res-note" id="resEmpty" hidden></p>
+                    <div id="resBody">
+                        <div class="res-stats" id="resStats"></div>
+                        <div class="res-grid">
+                            <section class="res-card"><h2>КИП на руках</h2><div id="resHands"></div></section>
+                            <section class="res-card"><h2>КИП на ногах</h2><div id="resFeet"></div></section>
+                            <div class="res-wide" id="resLegend"></div>
+                            <section class="res-card"><h2>Путь обследования</h2><p class="res-note">Порядок как у «лоцмана» AlfaMain: сначала самые низкие КИП. Нажмите, чтобы измерить все точки меридиана.</p><ol class="res-pilot" id="resPilot"></ol></section>
+                            <section class="res-card"><h2>Один меридиан</h2><select class="form-select form-select-sm mb-2" id="resMer" aria-label="Меридиан"></select><div id="resMerBars"></div></section>
+                            <section class="res-card"><h2>Суточный круг меридианов</h2><div id="resClock"></div></section>
+                            <section class="res-card"><h2>Пять элементов</h2><div id="resPenta"></div><p class="res-note">Среднее по КИП. Сплошные стрелки: порождение, пунктирные: контроль.</p></section>
+                            <section class="res-card res-wide"><h2>Протокол</h2><div class="res-scroll" id="resTable"></div></section>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -734,6 +762,7 @@
     <script src="./js/programs.js"></script>
     <script src="./js/nozod.js"></script>
     <script src="./js/foll.js"></script>
+    <script src="./js/foll-results.js"></script>
     <script src="./js/voll-meter.js"></script>
     <script src="./js/device.js"></script>
     <script src="./js/lakes.js"></script>

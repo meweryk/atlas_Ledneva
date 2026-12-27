@@ -26,6 +26,19 @@
     };
     const inMode = p => mode === 'meridian' || p.kip || (mode === 'sp' && p.sp);
     const SIDES = { l: 'Левая', r: 'Правая' };
+    // Замеры по зонам (квадранты): значение одно, сторона важна только у «Рука–нога»
+    const ZM = { code: '', name: 'Зоны', points: [] };
+    const zp = (n, how) => ({ n, name: 'проводимость зоны', zone: true, how });
+    const SIDE = zp('Рука–нога', 'Подключённый пластинчатый электрод «−» под стопу, неподключённый электрод в руку той же стороны. Щупом коснитесь электрода в руке на 5–10 секунд.');
+    const ZONES = [
+        { m: ZM, only: 'l', p: zp('Рука–рука', 'Подключённый электрод «−» в одну руку, неподключённый электрод в другую. Щупом коснитесь неподключённого электрода на 5–10 секунд.') },
+        { m: ZM, only: 'l', p: zp('Нога–нога', 'Подключённый пластинчатый электрод «−» под одну стопу, неподключённый под другую. Щупом коснитесь неподключённого электрода на 5–10 секунд.') },
+        { m: ZM, only: 'l', p: SIDE }, { m: ZM, only: 'r', p: SIDE }
+    ];
+    const isZone = () => mode === 'zone';
+    const zoneName = z => z.p === SIDE ? (z.only === 'l' ? 'Левая сторона' : 'Правая сторона') : z.p.n;
+    const zoneText = v => v < 80 ? 'ниже нормы 80–88' : v > 88 ? 'выше нормы 80–88' : 'норма';
+    const colorOf = (it, v) => !it.p.zone ? getFolColor(v) : { fill: v < 80 ? '#3b82f6' : v > 88 ? '#ef4444' : '#22c55e' };
     const VB = { x: -16, y: -8, w: 230, h: 370 };
 
     let data = null;          // { views, meridians }
@@ -70,7 +83,8 @@
 
     function buildList() {
         list = [];
-        data.meridians.forEach((m, i) => {
+        if (isZone()) list = ZONES.slice();
+        else data.meridians.forEach((m, i) => {
             if (mode === 'meridian' && i !== merIndex) return;
             m.points.forEach(p => { if (inMode(p)) list.push({ m, p }); });
         });
@@ -97,11 +111,23 @@
         return '';
     }
 
-    function readValues() {
-        values = Object.create(null);
+    function readValues() { values = valuesOf(new Date().toDateString()); }
+    // Дни, в которые есть показания, новые первыми
+    function days() {
+        const user = getActiveUser(), out = new Map();
+        if (user) loadHistory().records.forEach(r => {
+            const m = r.measurements || {};
+            if (r.userId !== user.id || !(isLegacy(r.pathologyName) || String(r.pathologyName).startsWith(PREFIX))) return;
+            if ([m.folLeft, m.folRight].every(x => x === null || x === undefined)) return;
+            const d = new Date(r.timestamp).toDateString();
+            out.set(d, Math.max(out.get(d) || 0, r.timestamp));
+        });
+        return [...out].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    }
+    function valuesOf(today) {
+        const values = Object.create(null);
         const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
-        if (!user) return;
-        const today = new Date().toDateString();
+        if (!user) return values;
         loadHistory().records.forEach(r => {
             if (r.userId !== user.id) return;
             const legacy = isLegacy(r.pathologyName);
@@ -115,6 +141,7 @@
                 values[key] = { t: r.timestamp, id: r.id, e: r.measurements?.elediya ?? null, l: r.measurements?.folLeft ?? null, r: r.measurements?.folRight ?? null, dl: r.measurements?.dropLeft ?? null, dr: r.measurements?.dropRight ?? null };
             }
         });
+        return values;
     }
 
     // ---------- Рисунок ----------
@@ -201,10 +228,24 @@
         render();
     }
 
+    // Схема зоны: где лежат электроды. Человек смотрит на нас, его левая рука справа
+    function drawZone() {
+        const z = list[index], right = z.only === 'r', arms = z.p.n === 'Рука–рука';
+        const HL = [168, 176], HR = [32, 176], FL = [122, 318], FR = [78, 318];
+        const [a, b] = z.p === SIDE ? (right ? [FR, HR] : [FL, HL]) : arms ? [HR, HL] : [FR, FL];
+        const path = z.p === SIDE ? (right ? 'M78 318 L88 200 L84 92 L60 110 L32 176' : 'M122 318 L112 200 L116 92 L140 110 L168 176')
+            : arms ? 'M32 176 L60 110 L84 92 L116 92 L140 110 L168 176' : 'M78 318 L88 200 L112 200 L122 318';
+        const mark = ([x, y], s, c) => `<circle cx="${x}" cy="${y}" r="13" class="zone-${c}"/><text x="${x}" y="${y + 6}" class="zone-sign">${s}</text>`;
+        $('follZone').innerHTML = `<svg viewBox="0 0 200 345" role="img" aria-label="${esc(zoneName(z))}">` +
+            '<g class="zone-body"><circle cx="100" cy="42" r="22"/><path d="M100 66 V90 M84 92 H116 M84 92 L60 110 L32 176 M116 92 L140 110 L168 176 M84 92 L88 200 H112 L116 92 M88 200 L78 318 M112 200 L122 318"/></g>' +
+            `<path class="zone-path" d="${path}"/>${mark(a, '−', 'minus')}${mark(b, '+', 'plus')}` +
+            '<text x="12" y="215" class="foll-note" style="text-anchor:start">правая</text><text x="188" y="215" class="foll-note" style="text-anchor:end">левая</text></svg>';
+    }
+
     // ---------- Карточка и список ----------
     function paintInput(el) {
         const v = el.value.trim();
-        const c = v !== '' ? getFolColor(Math.round(parseFloat(v))) : null;
+        const c = v !== '' ? colorOf(list[index], Math.round(parseFloat(v))) : null;
         el.style.borderColor = c ? tone(c) : '';
         el.style.boxShadow = c ? `inset 0 -4px 0 ${tone(c)}` : '';
     }
@@ -212,7 +253,12 @@
     function render() {
         if (!data || !list.length) return;
         const cur = list[index];
-        const views = viewsNow();
+        if (isZone()) side = cur.only;
+        const views = isZone() ? [] : viewsNow();
+        $('follZone').hidden = !isZone();
+        if (isZone()) drawZone();
+        $('follSides').hidden = isZone();
+        document.querySelector('#follPage .foll-card').dataset.only = isZone() ? cur.only : '';
         drawPanel(1, views[0]);
         drawPanel(2, views[1]);
         $('follGrid').classList.toggle('is-two', views.length > 1);
@@ -230,13 +276,14 @@
             b.setAttribute('aria-pressed', b.dataset.side === side);
         });
         const info = data.views[cur.p.view];
+        const zone = isZone();
         $('follStep').textContent = `${index + 1} из ${list.length}`;
         $('follCode').textContent = label(cur);
-        $('follName').textContent = nameOf(cur, side);
-        $('follMerName').textContent = cur.m.name;
-        $('follWhere').textContent = `${SIDES[side]} ${info.limb}, ${info.side}.`;
-        $('follLoc').textContent = cur.p.loc ? cur.p.loc + '.' : 'Текстового описания места нет, смотрите рисунок.';
-        const text = infoOf(cur.p, side);
+        $('follName').textContent = !zone ? nameOf(cur, side) : cur.p === SIDE ? zoneName(cur) : 'Проводимость зоны';
+        $('follMerName').textContent = zone ? 'Замер до точек, норма 80–88' : cur.m.name;
+        $('follWhere').textContent = zone ? '' : `${SIDES[side]} ${info.limb}, ${info.side}.`;
+        $('follLoc').textContent = zone ? cur.p.how : cur.p.loc ? cur.p.loc + '.' : 'Текстового описания места нет, смотрите рисунок.';
+        const text = zone ? '' : infoOf(cur.p, side);
         if ($('follInfo').textContent !== text) $('follInfo').setAttribute('aria-expanded', 'false');
         $('follInfo').textContent = text;
         $('follInfo').hidden = !text;
@@ -256,8 +303,8 @@
             paintInput($(id));
             $(id).closest('.foll-val').classList.toggle('is-current', s === side);
         });
-        $('follPrev').disabled = index === 0 && side === 'l';
-        $('follNext').disabled = index === list.length - 1 && side === 'r';
+        $('follPrev').disabled = index === 0 && (zone || side === 'l');
+        $('follNext').disabled = index === list.length - 1 && (zone || side === 'r');
 
         const box = $('follList');
         box.innerHTML = list.map((it, i) => {
@@ -265,17 +312,18 @@
             const chip = s => {
                 const n = val?.[s];
                 if (n === null || n === undefined) return '';
-                const c = getFolColor(Math.round(n));
-                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${s === 'l' ? 'Л' : 'П'} ${esc(n)}${val['d' + s] ? '↓' : ''}</span>`;
+                const c = colorOf(it, Math.round(n));
+                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${it.p.zone ? '' : s === 'l' ? 'Л ' : 'П '}${esc(n)}${val['d' + s] ? '↓' : ''}</span>`;
             };
             return `<button type="button" class="foll-row${i === index ? ' active' : ''}" data-i="${i}"${i === index ? ' aria-current="true"' : ''}>` +
-                `<b>${esc(label(it))}</b><span>${esc(nameOf(it, side))}</span>${chip('l')}${chip('r')}</button>`;
+                `<b${it.p.zone ? ' class="is-zone"' : ''}>${esc(it.p.zone ? zoneName(it) : label(it))}</b><span>${it.p.zone ? '' : esc(nameOf(it, side))}</span>${it.p.zone ? chip(it.only) : chip('l') + chip('r')}</button>`;
         }).join('');
         const row = box.querySelector('.active');
         if (row) box.scrollTop = row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2;
     }
 
     function step(d) {
+        if (isZone()) { index = Math.max(0, Math.min(list.length - 1, index + d)); render(); return; }
         // Порядок обхода: вся левая сторона, затем вся правая
         const n = Math.max(0, Math.min(list.length * 2 - 1, (side === 'r' ? list.length : 0) + index + d));
         side = n >= list.length ? 'r' : 'l';
@@ -331,6 +379,8 @@
     function readingLine(v) {
         const has = x => x !== null && x !== undefined;
         const out = [];
+        const z = list[index];
+        if (z.p.zone) return has(v[z.only]) ? `${v[z.only]}: ${zoneText(v[z.only])}${v['d' + z.only] ? ', падение на ' + v['d' + z.only] : ''}` : '';
         const fall = d => d ? `, падение на ${d}` : '';
         if (has(v.l)) out.push(`Л ${v.l}: ${readingText(v.l)}${fall(v.dl)}`);
         if (has(v.r)) out.push(`П ${v.r}: ${readingText(v.r)}${fall(v.dr)}`);
@@ -365,7 +415,7 @@
         if (!id) {
             const rec = addRecord({
                 pointName: recName(cur), pathologyName: recPath(cur),
-                dispersion: `${data.views[cur.p.view].limb}: ${cur.p.loc || data.views[cur.p.view].side}`
+                dispersion: cur.p.zone ? 'Замер по зонам' : `${data.views[cur.p.view].limb}: ${cur.p.loc || data.views[cur.p.view].side}`
             });
             if (!rec) return;
             id = rec.id;
@@ -386,7 +436,7 @@
     let drops = {};   // падение стрелки из текущего замера, ещё не записанное
     const FIELD = { l: 'follValL', r: 'follValR' };
     const here = t => list[index] && list[index].p === t.p && side === t.side;
-    const target = () => (drops = {}, list.length) ? { p: list[index].p, side, text: `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
+    const target = () => (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
     // Поймано значение: показываем в поле
     function fill(t, value, drop) {
         if (!here(t)) return false;
@@ -409,18 +459,49 @@
         if (!(await load())) return;
         readValues();
         render();
+        if (section === 'results') window.FollResults.render();
         window.FollDevice?.resume();
+    }
+
+    // Разделы вкладки: «Замеры» и «Результаты»
+    let section = 'measure';
+    function setSection(name) {
+        section = name;
+        document.querySelectorAll('#follSections [data-section]').forEach(b => {
+            b.classList.toggle('active', b.dataset.section === name);
+            b.setAttribute('aria-pressed', b.dataset.section === name);
+        });
+        $('follPage').classList.toggle('is-results', name === 'results');
+        $('follResults').hidden = name !== 'results';
+        readValues();
+        if (name === 'results') window.FollResults.render(); else render();
+    }
+    // Все точки одного меридиана
+    function meridian(i) {
+        mode = 'meridian'; merIndex = i; index = 0; side = 'l';
+        buildList();
+        setSection('measure');
     }
 
     // Открыть точку из «Истории» по имени записи («Лф3 КИП …»)
     async function open(pointName) {
         if (!(await load())) return;
+        const zi = ZONES.findIndex(z => String(pointName).startsWith(z.p.n));
+        if (zi >= 0) {
+            mode = 'zone'; index = zi;
+            buildList();
+            setSection('measure');
+            setActiveNav('foll');
+            showPage('foll');
+            return;
+        }
         const was = findOld(pointName);   // имя из старого раздела
         const code = was ? label(was) : String(pointName).split(' ')[0];
         data.meridians.forEach((m, i) => m.points.forEach((p, j) => {
             if (m.code + p.n === code) { mode = 'meridian'; merIndex = i; index = j; side = 'l'; }
         }));
         buildList();
+        setSection('measure');
         setActiveNav('foll');
         showPage('foll');
     }
@@ -432,13 +513,15 @@
             if (!b || b.dataset.mode === mode) return;
             const cur = list[index];
             mode = b.dataset.mode;
+            if (isZone()) { index = 0; buildList(); render(); return; }
             // остаёмся на том же меридиане
-            if (mode === 'meridian') merIndex = data.meridians.indexOf(cur.m);
+            if (mode === 'meridian' && !cur.p.zone) merIndex = data.meridians.indexOf(cur.m);
             buildList();
             const same = list.findIndex(it => it.p === cur.p);
             index = same >= 0 ? same : Math.max(0, list.findIndex(it => it.m === cur.m));
             render();
         });
+        $('follSections').addEventListener('click', e => { const b = e.target.closest('[data-section]'); if (b) setSection(b.dataset.section); });
         $('follMeridian').addEventListener('change', e => { merIndex = +e.target.value; index = 0; side = 'l'; buildList(); render(); });
         const mer = d => { merIndex = (merIndex + d + data.meridians.length) % data.meridians.length; index = 0; side = 'l'; buildList(); render(); };
         $('follMerPrev').addEventListener('click', () => mer(-1));
@@ -474,7 +557,7 @@
             $(id).addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
         });
         document.addEventListener('keydown', e => {
-            if ($('follPage').style.display === 'none' || $('follDialog').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+            if ($('follPage').style.display === 'none' || section !== 'measure' || $('follDialog').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
             if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && ['follValE', 'follValL', 'follValR'].some(id => $(id).value !== '')) { e.preventDefault(); save(); }
             if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
             if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
@@ -482,5 +565,5 @@
     }
 
     init();
-    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next };
+    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section === 'measure' };
 })();

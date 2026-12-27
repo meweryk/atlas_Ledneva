@@ -1413,3 +1413,79 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
 .dev-live { margin-bottom: 4px; }
 .dev-state { min-height: 1.25em; }
 .dev-tools .btn { min-height: 28px; padding: 2px 10px; font-size: 0.82rem; }
+
+/* Фолль: замеры по зонам */
+.foll-zone { flex: 1; min-height: 0; display: flex; border-radius: 12px; background: radial-gradient(120% 80% at 50% 30%, #1a3a5a, #10233f 70%); }
+.foll-zone[hidden], #follSides[hidden] { display: none; }
+.foll-zone svg { width: 100%; height: 100%; }
+.zone-body { fill: none; stroke: #8fa9c9; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.zone-path { fill: none; stroke: #ffd84a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.zone-minus { fill: #1c3050; stroke: #ffd84a; stroke-width: 2; }
+.zone-plus { fill: #a83232; stroke: #ffd84a; stroke-width: 2; }
+.zone-sign { fill: #fff; font: 700 18px system-ui, sans-serif; text-anchor: middle; }
+.foll-card[data-only="l"] .foll-val:has(#follValR), .foll-card[data-only="r"] .foll-val:has(#follValL) { display: none; }
+
+/* Фолль: результаты */
+#follPage.is-results #follModes, #follPage.is-results #follMeridianRow, #follPage.is-results #follSides, #follPage.is-results #follGrid { display: none; }
+.foll-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.foll-results[hidden], .res-tools[hidden] { display: none; }
+.res-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.res-tools label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .88rem; color: var(--muted); }
+.res-tools .form-select { width: auto; }
+.res-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.res-tile { padding: 6px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.res-tile span, .res-tile i { display: block; font-size: .76rem; font-style: normal; line-height: 1.25; color: var(--muted); }
+.res-tile b { font-size: 1.25rem; line-height: 1.3; }
+.res-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.res-wide { grid-column: 1 / -1; }
+.res-card { padding: 8px 12px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.res-card h2 { margin: 0 0 6px; font-size: 1rem; color: var(--accent-dark); }
+.res-note { margin: 0 0 8px; font-size: .82rem; line-height: 1.35; color: var(--muted); }
+.res-bars { display: block; width: 100%; max-width: 430px; margin: 0 auto; }
+.res-round { display: block; width: 100%; max-width: 330px; margin: 0 auto; }
+.res-norm { fill: #22c55e; opacity: .16; }
+.res-head, .res-hour { fill: var(--muted); font-size: 11px; }
+.res-code { fill: var(--text-dark); font-size: 12px; font-weight: 700; }
+.res-code.is-diff, .res-legend .is-diff { fill: var(--gold); color: var(--gold); }
+.res-num { fill: var(--text-dark); font-size: 11px; }
+.res-old { fill: var(--text-dark); opacity: .85; }
+.res-hit { fill: transparent; }
+.res-row { cursor: pointer; outline: none; }
+.res-row:hover .res-hit, .res-row:focus-visible .res-hit { fill: rgba(255, 255, 255, .08); }
+.res-sector { fill: var(--surface-2); stroke: var(--surface); stroke-width: 2; }
+.res-sector.is-now { fill: #1f6a6c; }
+.res-row:hover .res-sector, .res-row:focus-visible .res-sector { fill: #2a7a7b; }
+.res-node { fill: var(--surface-2); stroke-width: 5; }
+.res-feed { stroke: #9dbdbc; stroke-width: 1.8; }
+.res-hold { stroke: #9dbdbc; stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .6; }
+.res-arrow { fill: #9dbdbc; }
+.res-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: .8rem; color: var(--muted); }
+.res-legend i { display: inline-block; vertical-align: -1px; margin-right: 5px; }
+.res-legend .is-norm { width: 14px; height: 10px; background: rgba(34, 197, 94, .4); }
+.res-legend .is-old { width: 3px; height: 13px; background: var(--text-dark); }
+.res-pilot { max-height: 262px; overflow-y: auto; list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.res-way { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-dark); font-size: .88rem; text-align: left; }
+.res-way:hover { border-color: var(--accent); }
+.res-way span { color: var(--muted); }
+.res-scroll { overflow-x: auto; }
+.res-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.res-table th, .res-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.res-table td:nth-child(2) { white-space: normal; min-width: 150px; }
+.res-table th { color: var(--muted); font-weight: 500; }
+@media (max-width: 899.98px) { .res-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) { .foll-bar .btn-group .btn { padding: 6px 8px; } #follSections { order: 1; } #follSides { order: 2; } #follModes { order: 3; } #follMeridianRow { order: 4; } }
+
+/* Печать протокола: белый лист */
+#printSheet { display: none; }
+@media print {
+    html:has(body.print-sheet) { background: #fff !important; height: auto !important; }
+    body.print-sheet { height: auto !important; overflow: visible !important; background: #fff !important; --text-dark: #111; --muted: #444; --border: #bbb; --gold: #8a5a00; }
+    body.print-sheet > :not(#printSheet) { display: none !important; }
+    body.print-sheet > #printSheet { display: block; color: #111; }
+    #printSheet h1 { font-size: 18pt; color: #111; }
+    #printSheet h2 { font-size: 12pt; color: #111; margin: 4px 0; }
+    #printSheet .res-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    #printSheet * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    #printSheet tr { break-inside: avoid; }
+}
+.foll-row b.is-zone { flex: none; width: auto; min-width: 0; white-space: nowrap; }

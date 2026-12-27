@@ -19,7 +19,7 @@
 
     let es = null, online = false, target = null, phase = '', drop = null, timer = 0;
 
-    const visible = () => $('follPage').style.display !== 'none';
+    const visible = () => $('follPage').style.display !== 'none' && window.Foll.measuring();
     function say(text, kind) { $('devState').textContent = text; $('devState').className = 'dev-state' + (kind ? ' is-' + kind : ''); }
     function show(v) { $('devVal').textContent = v === null ? '–' : Math.round(v); $('devFill').style.width = (v || 0) + '%'; }
 
