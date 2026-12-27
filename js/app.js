@@ -496,7 +496,7 @@ async function loadData() {
 
     // Переход из «Световых озёр» по нижней панели: index.html#search и т. п.
     const hashPage = location.hash.slice(1);
-    if (['search', 'history', 'nozod', 'about'].includes(hashPage)) {
+    if (['search', 'history', 'nozod', 'foll', 'about'].includes(hashPage)) {
         document.getElementById(`nav-${hashPage}`)?.click();
     }
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -583,6 +583,9 @@ function showPage(page) {
     historyPage.style.display = 'none';
     aboutPage.style.display = 'none';
     if (nozodPage) nozodPage.style.display = 'none';
+    const follPage = document.getElementById('follPage');
+    if (follPage) follPage.style.display = 'none';
+    document.body.classList.toggle('foll-open', page === 'foll');
 
     syncBottomTabs(page);
 
@@ -614,6 +617,10 @@ function showPage(page) {
         if (window.Nozod && window.Nozod.load) {
             window.Nozod.load();
         }
+    } else if (page === 'foll') {
+        if (follPage) follPage.style.display = 'block';
+        currentPage = 'foll';
+        window.Foll?.show();
     }
 }
 
@@ -626,6 +633,7 @@ function initNavigation() {
         about: document.getElementById('nav-about'),
         history: document.getElementById('nav-history'),
         nozod: document.getElementById('nav-nozod'),
+        foll: document.getElementById('nav-foll'),
         vizar: document.getElementById('nav-vizar')
     };
 
@@ -689,6 +697,15 @@ function initNavigation() {
             e.preventDefault();
             setActiveNav('nozod');
             showPage('nozod');
+            collapseNavbar();
+        });
+    }
+
+    if (navLinks.foll) {
+        navLinks.foll.addEventListener('click', (e) => {
+            e.preventDefault();
+            setActiveNav('foll');
+            showPage('foll');
             collapseNavbar();
         });
     }
@@ -807,7 +824,7 @@ function syncBottomTabs(page) {
 }
 
 function setActiveNav(activeId) {
-    const navLinks = ['home', 'pathologies', 'points', 'search', 'about', 'history', 'nozod', 'vizar'];
+    const navLinks = ['home', 'pathologies', 'points', 'search', 'about', 'history', 'nozod', 'foll', 'vizar'];
     navLinks.forEach(id => {
         const el = document.getElementById(`nav-${id}`);
         if (el) {
@@ -2504,6 +2521,11 @@ function showUserRecords(userId) {
             e.stopPropagation();
             const pointName = link.dataset.pointName;
             const pathologyName = link.dataset.pathology;
+            // Записи вкладки «Фолль» открываем на рисунке
+            if (window.Foll && pathologyName.startsWith(window.Foll.PREFIX)) {
+                window.Foll.open(pointName);
+                return;
+            }
             const pathology = findPathology(pathologyName);
             const point = findPointInPathology(pathology, pointName);
             if (point) showPointCard(pathology, point);

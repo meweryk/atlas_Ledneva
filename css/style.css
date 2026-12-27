@@ -1054,3 +1054,128 @@ main { padding-bottom: 56px; }
     main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
     .timer-controls { bottom: calc(60px + env(safe-area-inset-bottom)); }
 }
+
+
+/* ============ Вкладка «Фолль» ============
+   Вся вкладка занимает один экран: рисунок и список точек рядом,
+   листается только список. */
+body.foll-open main { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+body.foll-open #follPage { display: flex !important; flex-direction: column; height: 100%; min-height: 470px; }
+#follBody:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* секундомер на этой вкладке переезжает в шапку, чтобы не закрывать рисунок */
+body.foll-open .timer-controls { top: 3px; bottom: auto; left: 250px; transform: none; z-index: 1045; border: 0; box-shadow: none; background: none; }
+
+.foll-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.foll-bar .page-title { margin: 0; font-size: 1.15rem; }
+.foll-bar .btn-group .btn { padding: 5px 14px; }
+.foll-bar .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+#follSides { margin-left: auto; }
+.foll-meridian { display: flex; gap: 4px; flex: 0 1 400px; min-width: 0; }
+.foll-meridian .form-select { min-width: 0; }
+.foll-grid {
+    flex: 1; min-height: 0; display: grid; gap: 8px 14px;
+    grid-template: "stage list" minmax(0, 1fr) "stage card" auto / minmax(0, 1.1fr) minmax(320px, 1fr);
+}
+.foll-grid.is-two { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); }
+.foll-stage { grid-area: stage; display: flex; gap: 10px; min-height: 0; }
+.foll-list { grid-area: list; }
+.foll-card { grid-area: card; }
+.foll-panel { flex: 1 1 0; min-width: 0; min-height: 0; margin: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: #13233d; border: 2px solid transparent; }
+.foll-panel[hidden] { display: none; }
+.foll-grid.is-two .foll-panel.is-current { border-color: #ffd84a; }
+.foll-panel figcaption { position: relative; min-height: 42px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 8px; padding: 4px 48px 4px 12px; background: #0b1729; color: #fff; }
+.foll-panel-limb { font-size: 1rem; }
+.foll-panel-side { font-size: 0.88rem; color: #c3d2ea; }
+.foll-rotate { position: absolute; right: 4px; top: 4px; width: 36px; height: 34px; border: 1px solid #4b628a; border-radius: 8px; background: #1c3050; color: #ffe68a; font-size: 1.15rem; line-height: 1; touch-action: manipulation; }
+.foll-rotate:hover { background: #29446e; }
+.foll-rotate:focus-visible { outline: 2px solid #fff; }
+.foll-canvas { flex: 1; min-height: 0; cursor: pointer; touch-action: manipulation; }
+.foll-canvas svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.foll-note { fill: #c3d2ea; font: 600 10px system-ui, sans-serif; text-anchor: middle; }
+.foll-line { fill: none; stroke: #ffffff; stroke-opacity: 0.45; stroke-width: 0.9; }
+.foll-dot { fill: #ffffff; stroke: #0b1729; stroke-width: 1.1; }
+.foll-dot.has-value { stroke: #ffffff; stroke-width: 1; }
+.foll-core { fill: #ffd84a; stroke: #3a2c00; stroke-width: 1.4; }
+.foll-halo { fill: #ffd84a; fill-opacity: 0.3; stroke: #ffd84a; stroke-width: 1.4; }
+.foll-active rect { fill: #1b1b14; stroke: #ffd84a; stroke-width: 1; }
+.foll-active text { fill: #ffe68a; font: 700 12px system-ui, sans-serif; text-anchor: middle; }
+@media (prefers-reduced-motion: no-preference) {
+    .foll-active .foll-halo { animation: foll-pulse 1.5s ease-in-out infinite; }
+    @keyframes foll-pulse { 50% { stroke-opacity: 0.25; fill-opacity: 0.08; } }
+}
+
+.foll-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.foll-card-head { display: flex; gap: 10px; align-items: center; }
+.foll-code { flex: none; background: #1b1b14; color: #ffe68a; font-weight: 700; border-radius: 6px; padding: 2px 9px; }
+.foll-card h2 { flex: 1; min-width: 0; font-size: 1.08rem; line-height: 1.25; margin: 0; color: var(--text-dark); }
+.foll-step { flex: none; color: var(--muted); font-size: 0.8rem; }
+.foll-other, .foll-mer { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.foll-where { color: var(--accent-dark); }
+.foll-card p { font-size: 0.9rem; line-height: 1.35; margin: 4px 0 8px; }
+.foll-vals { display: flex; gap: 8px; align-items: center; }
+.foll-val { flex: 1 1 0; min-width: 0; font-size: 0.82rem; color: var(--muted); }
+.foll-val.is-current { color: var(--accent-dark); font-weight: 600; }
+.foll-val { display: flex; align-items: center; gap: 6px; }
+.foll-val .form-control { font-size: 1rem; padding: 4px 6px 6px; min-width: 0; text-align: center; }
+.foll-vals .btn { flex: none; min-width: 36px; min-height: 36px; padding: 4px 11px; font-size: 0.92rem; }
+
+.foll-list { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.foll-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 12px; border: 0; border-bottom: 1px solid #edf1ec; background: none; text-align: left; font-size: 0.92rem; line-height: 1.25; color: var(--text-dark); }
+.foll-row b { flex: 0 0 48px; }
+.foll-row span:nth-child(2) { flex: 1; min-width: 0; }
+.foll-row:hover { background: var(--accent-soft); }
+.foll-row.active { background: #fff3c4; box-shadow: inset 4px 0 0 #e0b100; font-weight: 600; }
+.foll-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.foll-chip { flex: none; border: 2px solid; border-radius: 999px; padding: 0 7px; font-size: 0.78rem; }
+
+/* планшет и телефон: рисунок слева, список справа, запись показаний под ними */
+@media (min-width: 768px) {
+    #follViews { display: none; }
+}
+@media (max-width: 991.98px) {
+    body.foll-open .timer-controls { left: 100px; }
+    .foll-grid, .foll-grid.is-two { gap: 6px 8px; grid-template: "stage list" minmax(0, 1fr) "card card" auto / minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+@media (max-width: 767.98px) {
+    .foll-bar { gap: 6px; margin-bottom: 6px; justify-content: space-between; }
+    .foll-bar .page-title { display: none; }
+    .foll-bar .btn-group .btn { padding: 7px 11px; }
+    .foll-meridian { order: 3; flex: 1 0 100%; }
+    .foll-meridian .btn { min-width: 40px; min-height: 38px; }
+    .foll-grid, .foll-grid.is-two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+    body.foll-open .timer-controls { top: 1px; padding: 2px; }
+    body.foll-open .timer-btn { width: 32px; height: 32px; font-size: 1.05rem; }
+    /* два рисунка на телефоне не помещаются: виден тот, где выбранная точка */
+    .foll-stage { flex-direction: column; gap: 6px; }
+    .foll-panel:not(.is-current) { display: none; }
+    .foll-grid.is-two .foll-panel.is-current { border-color: transparent; }
+    #follViews { flex: none; }
+    #follViews .btn { padding: 6px 4px; font-size: 0.78rem; }
+    .foll-panel figcaption { padding: 4px 46px 4px 8px; }
+    .foll-panel-limb { font-size: 0.92rem; }
+    .foll-panel-side { font-size: 0.78rem; }
+    .foll-rotate { width: 40px; }
+    .foll-row { flex-wrap: wrap; gap: 0 6px; padding: 5px 8px; min-height: 44px; font-size: 0.82rem; }
+    .foll-row b { flex: 0 0 auto; }
+    .foll-row span:nth-child(2) { flex: 1 0 100%; order: 3; }
+    .foll-row .foll-chip { padding: 0 4px; font-size: 0.68rem; border-width: 1.5px; }
+    .foll-mer { display: none; }
+    .foll-card { padding: 8px 10px; }
+    .foll-card h2 { font-size: 0.98rem; }
+    .foll-card p { font-size: 0.82rem; margin: 3px 0 6px; }
+    .foll-vals { gap: 6px; }
+    .foll-vals .btn { min-width: 40px; min-height: 40px; }
+}
+
+/* ============ Меню внизу и на компьютере ============ */
+@media (min-width: 992px) {
+    .navbar .navbar-toggler, .navbar-expand-lg .navbar-collapse, .footer { display: none !important; }
+    .bottom-tabs { position: fixed; left: 0; right: 0; bottom: 0; justify-content: center; }
+    .bottom-tab, .bottom-tab-more { flex: 0 1 130px; }
+    .bottom-tab-more .bottom-tab { width: 100%; }
+    .bottom-tab { font-size: 0.82rem; min-height: 58px; }
+    .bottom-tab:hover { background: var(--accent-soft); color: var(--accent-dark); }
+    .bottom-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+    main { padding-bottom: 122px; }
+    .timer-controls { bottom: 68px; }
+}

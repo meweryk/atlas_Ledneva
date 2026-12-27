@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Через FileProvider доступна только папка экспорта приложения, а не вся память -->
+<paths>
+    <external-files-path name="exports" path="Download/Atlas/" />
+    <cache-path name="updates" path="updates/" />
+</paths>
