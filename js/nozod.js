@@ -283,7 +283,7 @@
 
         const filtered = query ? remedies.filter(r => matchesSearch(r, query)) : remedies;
 
-        const groups = {};
+        const groups = Object.create(null);
         for (const r of filtered) {
             const cat = r.category || 'other';
             (groups[cat] = groups[cat] || []).push(r);

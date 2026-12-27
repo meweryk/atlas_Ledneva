@@ -25,6 +25,11 @@
         './js/offline.js',
         './js/programs.js',
         './js/foll.js',
+        './js/guard.js',
+        './js/splash.js',
+        './js/sw-register.js',
+        './js/luxe.js',
+        './js/luxe-start.js',
         './js/android.js',
         './foll.json',
         './pictures/foll/handDorsal-l.webp',
@@ -263,15 +268,21 @@
         const file = e.target.files && e.target.files[0];
         e.target.value = '';
         if (!file) return;
+        if (file.size > 20 * 1024 * 1024) { alert('Файл слишком большой: резервная копия Атласа занимает не больше 20 МБ.'); return; }
         const reader = new FileReader();
         reader.onload = async () => {
             let backup;
             try { backup = JSON.parse(reader.result); } catch (err) { backup = null; }
-            if (!backup || backup.app !== 'atlas_ledneva' || !backup.data || typeof backup.data !== 'object') {
+            if (!backup || backup.app !== 'atlas_ledneva' || !backup.data || typeof backup.data !== 'object' || Array.isArray(backup.data)) {
                 alert('Это не файл резервной копии Атласа.');
                 return;
             }
-            const keys = Object.keys(backup.data).filter(k => k.startsWith(STORAGE_PREFIX) && typeof backup.data[k] === 'string');
+            const keys = Object.keys(backup.data).filter(k => /^atlas_ledneva_\w{1,60}$/.test(k) && typeof backup.data[k] === 'string');
+            // Главные данные должны читаться, иначе повреждённый файл стёр бы рабочие записи
+            const broken = keys.some(k => /_(atlas_history|atlas_overrides|user_nozodes)$/.test(k) && (() => {
+                try { const v = JSON.parse(backup.data[k]); return !v || typeof v !== 'object'; } catch (err) { return true; }
+            })());
+            if (!keys.length || broken) { alert('Файл резервной копии повреждён. Ваши данные не изменены.'); return; }
             const when = backup.created ? new Date(backup.created).toLocaleString('ru-RU') : 'неизвестно';
             const ok = await window.atlasConfirm(
                 `Восстановить данные из копии от ${when}?\n\nТекущие точки, история и нозоды в этом браузере будут заменены данными из файла.`);

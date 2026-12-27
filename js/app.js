@@ -75,7 +75,7 @@ class AppStorage {
     if (!stored) return null;
     try {
       const parsed = JSON.parse(stored);
-      if (parsed && typeof parsed === 'object' && parsed.v === 2) return parsed;
+      if (parsed && typeof parsed === 'object' && parsed.v === 2) return cleanOverrides(parsed);
     } catch (e) {
       console.error('Ошибка разбора atlas_overrides', e);
     }
@@ -90,25 +90,8 @@ class AppStorage {
     const stored = this.getItem('atlas_history');
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
-        if (parsed.records && Array.isArray(parsed.records)) {
-          let changed = false;
-          parsed.records.forEach(rec => {
-            if (!rec.measurements) {
-              rec.measurements = { elediya: null, folLeft: null, folRight: null, saved: false };
-              changed = true;
-            } else if (rec.measurements.fol !== undefined && rec.measurements.folLeft === undefined) {
-              rec.measurements.folLeft = rec.measurements.fol;
-              rec.measurements.folRight = null;
-              delete rec.measurements.fol;
-              changed = true;
-            }
-          });
-          if (changed) {
-            this.saveHistory(parsed);
-          }
-        }
-        return parsed;
+        // Испорченная запись отбрасывается, остальная история остаётся
+        return cleanHistory(JSON.parse(stored));
       } catch (e) {
         console.error('Ошибка парсинга истории', e);
         return { users: [], records: [] };
@@ -159,6 +142,75 @@ function saveToLocalStorage() {
     }
 }
 
+// ========== ЗАЩИТА ДАННЫХ ИЗ ФАЙЛОВ ==========
+// История и правки попадают сюда и из резервной копии, то есть из чужого файла.
+// Всё приводится к ожидаемому виду: числа — числами, тексты — строками разумной длины.
+const LIMITS = { users: 1000, records: 200000, text: 300, longText: 20000, images: 100, importBytes: 20 * 1024 * 1024 };
+
+function safeText(v, max = LIMITS.text) {
+    return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : '';
+}
+function safeNumber(v) {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+    const n = typeof v === 'string' ? Number(v.trim().replace(',', '.')) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+}
+function safeTime(v) {
+    const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
+    return Number.isFinite(n) && Math.abs(n) < 8.64e15 ? n : 0;
+}
+function cleanHistory(h) {
+    const src = h && typeof h === 'object' ? h : {};
+    const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+    return {
+        ...src,
+        users: (Array.isArray(src.users) ? src.users : []).filter(obj).slice(0, LIMITS.users)
+            .map(u => ({ ...u, id: safeText(u.id), name: safeText(u.name), isActive: !!u.isActive })),
+        records: (Array.isArray(src.records) ? src.records : []).filter(obj).slice(-LIMITS.records).map(r => {
+            const { fol, ...m } = obj(r.measurements) ? r.measurements : {};
+            if (m.folLeft === undefined) m.folLeft = fol;   // записи старых версий: одно общее показание
+            return {
+                ...r,
+                id: safeText(r.id), userId: safeText(r.userId),
+                pointName: safeText(r.pointName, 1000), pathologyName: safeText(r.pathologyName, 1000),
+                shortArea: safeText(r.shortArea), timestamp: safeTime(r.timestamp),
+                measurements: {
+                    ...m,
+                    elediya: safeNumber(m.elediya), folLeft: safeNumber(m.folLeft), folRight: safeNumber(m.folRight),
+                    saved: !!m.saved
+                }
+            };
+        })
+    };
+}
+// Точка из файла: без имени — отбрасывается
+function cleanPoints(list) {
+    return (Array.isArray(list) ? list : [])
+        .filter(p => p && typeof p === 'object' && safeText(p.name).trim())
+        .map(p => ({ ...clonePoint(p), ...(typeof p.ref === 'string' ? { ref: p.ref } : {}) }));
+}
+function cleanOverrides(ov) {
+    const strings = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string');
+    const out = { v: 2, deletedPathologies: strings(ov.deletedPathologies), pathologies: Object.create(null) };
+    const src = ov.pathologies && typeof ov.pathologies === 'object' ? ov.pathologies : {};
+    Object.keys(src).forEach(name => {
+        const e = src[name];
+        if (!name.trim() || !e || typeof e !== 'object') return;
+        if (e.custom) {
+            out.pathologies[name] = {
+                custom: true, links: strings(e.links), points: cleanPoints(e.points),
+                ...(typeof e.section === 'string' && e.section ? { section: e.section.slice(0, LIMITS.text) } : {})
+            };
+            return;
+        }
+        const edited = Object.create(null);
+        const from = e.edited && typeof e.edited === 'object' ? e.edited : {};
+        Object.keys(from).forEach(k => { const [p] = cleanPoints([from[k]]); if (p) edited[k] = p; });
+        out.pathologies[name] = { edited, added: cleanPoints(e.added), deleted: strings(e.deleted) };
+    });
+    return out;
+}
+
 // ========== БАЗА + ПОЛЬЗОВАТЕЛЬСКИЕ ПРАВКИ ==========
 // basePathologies — свежий point.json. В localStorage хранятся только
 // отличия от него, поэтому обновления базы сразу видны всем пользователям.
@@ -193,10 +245,10 @@ function normalizeImages(images) {
 
 function clonePoint(p) {
     return {
-        name: p.name,
-        dispersion: p.dispersion || '',
-        description: p.description || '',
-        images: normalizeImages(p.images)
+        name: safeText(p.name, 1000),
+        dispersion: safeText(p.dispersion, LIMITS.longText),
+        description: safeText(p.description, LIMITS.longText),
+        images: normalizeImages(p.images).slice(0, LIMITS.images)
     };
 }
 
@@ -924,8 +976,8 @@ function renderAccordion() {
     pathologyAccordion.innerHTML = '';
     // Открыт только один раздел: при открытии другого предыдущий закрывается
     const openSections = new Set([...getOpenSections()].slice(-1));
-    const sectionBodies = {};
-    const sectionCounts = {};
+    const sectionBodies = Object.create(null);
+    const sectionCounts = Object.create(null);
     const groups = pathologiesData.map(p => classifyPathology(p));
     // Встроенный «Метод Фолля» целиком живёт на вкладке «Фолль», на главной его нет.
     // Свои программы, сохранённые в этот раздел, остаются видны.
@@ -972,7 +1024,7 @@ function renderAccordion() {
         const itemId = `collapse-${pathIdx}`;
         const headingId = `heading-${pathIdx}`;
 
-        const pointsByArea = {};
+        const pointsByArea = Object.create(null);
         pathology.point.forEach((point, pointIdx) => {
             let area = 'другое';
             if (point.dispersion && point.dispersion.includes(':')) {
@@ -1284,15 +1336,15 @@ function showPointCard(pathology, point) {
             <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
                 <div class="input-group input-group-sm w-100">
                     <span class="input-group-text">Эледия</span>
-                    <input type="number" class="form-control" id="modalElediyaInput" placeholder="" value="${savedElediya}">
+                    <input type="number" class="form-control" id="modalElediyaInput" placeholder="" value="${escapeHtml(savedElediya)}">
                 </div>
                 <div class="input-group input-group-sm flex-grow-1" style="min-width: 100px;">
                     <span class="input-group-text">Фолль Л</span>
-                    <input type="number" class="form-control" id="modalFolLeftInput" placeholder="" value="${savedFolLeft}">
+                    <input type="number" class="form-control" id="modalFolLeftInput" placeholder="" value="${escapeHtml(savedFolLeft)}">
                 </div>
                 <div class="input-group input-group-sm flex-grow-1" style="min-width: 100px;">
                     <span class="input-group-text">Фолль П</span>
-                    <input type="number" class="form-control" id="modalFolRightInput" placeholder="" value="${savedFolRight}">
+                    <input type="number" class="form-control" id="modalFolRightInput" placeholder="" value="${escapeHtml(savedFolRight)}">
                 </div>
             </div>
             <button class="btn btn-sm btn-success mt-2 w-100" id="modalSaveMeasurementBtn">
@@ -1546,7 +1598,8 @@ document.getElementById('btn-export-csv')?.addEventListener('click', () => {
 
         const escapeCSV = (str) => {
             if (str === undefined || str === null) return '';
-            const s = String(str);
+            // «=», «+», «@» в начале Excel принял бы за формулу — ставим апостроф (импорт его убирает)
+            const s = String(str).replace(/^(?=[=+@\t]|-[^\s\d])/, "'");
             if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')) {
                 return '"' + s.replace(/"/g, '""') + '"';
             }
@@ -1683,6 +1736,11 @@ document.getElementById('btn-import-csv')?.addEventListener('click', () => {
 document.getElementById('import-file')?.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (file.size > LIMITS.importBytes) {
+        alert('Файл слишком большой: импорт принимает до 20 МБ.');
+        e.target.value = '';
+        return;
+    }
 
     const reader = new FileReader();
     // === ИЗМЕНЕНО: async, чтобы можно было использовать await showConfirm ===
@@ -1762,7 +1820,7 @@ document.getElementById('import-file')?.addEventListener('change', (e) => {
         const originalData = JSON.parse(JSON.stringify(pathologiesData));
 
         for (let i = 1; i < rows.length; i++) {
-            const row = rows[i];
+            const row = rows[i].map(c => c.replace(/^'(?=[=+@\t]|-[^\s\d])/, ''));
             if (row.length === 0 || (row.length === 1 && row[0].trim() === '')) continue;
 
             if (isTyped) {
@@ -2311,7 +2369,7 @@ function renderHistoryPage() {
                 <button class="accordion-button collapsed ${isActiveClass}" type="button" data-bs-toggle="collapse" data-bs-target="#${itemId}" aria-expanded="false" aria-controls="${itemId}" data-user-id="${escapeHtml(user.id)}">
                     <span class="me-2">${escapeHtml(user.name)}</span>
                     ${user.isActive ? '<span class="badge bg-success">Активен</span>' : ''}
-                    <i class="bi bi-trash ms-auto delete-user" data-user-id="${escapeHtml(user.id)}" style="cursor:pointer; color:#dc3545;" onclick="event.stopPropagation()"></i>
+                    <i class="bi bi-trash ms-auto delete-user" data-user-id="${escapeHtml(user.id)}" style="cursor:pointer; color:#dc3545;"></i>
                 </button>
             </h2>
             <div id="${itemId}" class="accordion-collapse collapse" aria-labelledby="heading-user-${index}" data-bs-parent="#usersAccordion">
@@ -2403,7 +2461,7 @@ function showUserRecords(userId) {
     sortedDates.forEach(dateStr => {
         const dayRecords = groupedByDate[dateStr];
 
-        const byPathology = {};
+        const byPathology = Object.create(null);
         dayRecords.forEach(rec => {
             if (!byPathology[rec.pathologyName]) byPathology[rec.pathologyName] = [];
             byPathology[rec.pathologyName].push(rec);
@@ -2448,15 +2506,15 @@ function showUserRecords(userId) {
                             <div class="d-flex flex-wrap gap-1 ms-auto align-items-center">
                                 <div class="input-group input-group-sm" style="width: 75px;">
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">Э</span>
-                                    <input type="number" class="form-control elediya-input" placeholder="" value="${elediyaVal}" ${isSaved ? 'disabled' : ''}>
+                                    <input type="number" class="form-control elediya-input" placeholder="" value="${escapeHtml(elediyaVal)}" ${isSaved ? 'disabled' : ''}>
                                 </div>
                                 <div class="input-group input-group-sm" style="width: 80px;">
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">Л</span>
-                                    <input type="number" class="form-control fol-left-input ${folLeftClass}" placeholder="" value="${folLeftVal}" ${isSaved ? 'disabled' : ''}>
+                                    <input type="number" class="form-control fol-left-input ${folLeftClass}" placeholder="" value="${escapeHtml(folLeftVal)}" ${isSaved ? 'disabled' : ''}>
                                 </div>
                                 <div class="input-group input-group-sm" style="width: 80px;">
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">П</span>
-                                    <input type="number" class="form-control fol-right-input ${folRightClass}" placeholder="" value="${folRightVal}" ${isSaved ? 'disabled' : ''}>
+                                    <input type="number" class="form-control fol-right-input ${folRightClass}" placeholder="" value="${escapeHtml(folRightVal)}" ${isSaved ? 'disabled' : ''}>
                                 </div>
                                 ${!isSaved ? '<button class="btn btn-sm btn-success save-measurement px-2 py-0" style="font-size:0.75rem;">save</button>' : ''}
                             </div>
@@ -2757,7 +2815,7 @@ function renderFolChart(userId) {
 
     // ===== Данные за выбранную дату =====
     const dayRecords = byDate[chartState.activeDate] || [];
-    const byPoint = {};
+    const byPoint = Object.create(null);
     dayRecords.forEach(rec => {
         if (!byPoint[rec.pointName]) {
             byPoint[rec.pointName] = {
@@ -2840,13 +2898,13 @@ function renderFolChart(userId) {
         // Левый столбик (позиция «Л»)
         svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - leftH).toFixed(1)}" width="${barW.toFixed(1)}" height="${leftH.toFixed(1)}" fill="${leftColors.fill}" stroke="${leftColors.stroke}" stroke-width="1" rx="2" />`;
         if (hasLeft) {
-            svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY - leftH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${leftColors.text}" font-weight="600">${p.left}</text>`;
+            svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY - leftH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}</text>`;
         }
 
         // Правый столбик (позиция «П»)
         svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - rightH).toFixed(1)}" width="${barW.toFixed(1)}" height="${rightH.toFixed(1)}" fill="${rightColors.fill}" stroke="${rightColors.stroke}" stroke-width="1" rx="2" />`;
         if (hasRight) {
-            svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY - rightH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${rightColors.text}" font-weight="600">${p.right}</text>`;
+            svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY - rightH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}</text>`;
         }
 
         // Короткая метка Л/П под столбиком
@@ -2937,7 +2995,7 @@ document.querySelectorAll('[data-app-version]').forEach(el => { el.textContent =
 function renderAboutSections() {
     const box = document.getElementById('aboutSections');
     if (!box || !Array.isArray(pathologiesData)) return;
-    const bySection = {};
+    const bySection = Object.create(null);
     pathologiesData.forEach(p => {
         const g = classifyPathology(p);
         (bySection[g.key] = bySection[g.key] || []).push(`${g.short} (${p.point.length})`);
