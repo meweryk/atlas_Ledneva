@@ -2499,7 +2499,7 @@ function showUserRecords(userId) {
                 const folRightClass = pathology === 'Фолль: Зоны' ? '' : getFolClass(folRightVal);
 
                 html += `
-                    <div class="record-row mb-2 p-1 border rounded" data-record-id="${escapeHtml(rec.id)}">
+                    <div class="record-row mb-1 px-2 py-0 border rounded" data-record-id="${escapeHtml(rec.id)}">
                         <div class="d-flex flex-wrap gap-1 align-items-center">
                             <span class="point-history-link me-2" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" style="cursor:pointer; text-decoration:underline;">
                                 <strong>${escapeHtml(shortName)}</strong> <span class="text-muted">(${time})</span>
@@ -2509,13 +2509,15 @@ function showUserRecords(userId) {
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">Э</span>
                                     <input type="number" class="form-control elediya-input" placeholder="" value="${escapeHtml(elediyaVal)}" ${isSaved ? 'disabled' : ''}>
                                 </div>
-                                <div class="input-group input-group-sm" style="width: 80px;">
+                                <div class="input-group input-group-sm rec-val">
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">Л</span>
                                     <input type="number" class="form-control fol-left-input ${folLeftClass}" placeholder="" value="${escapeHtml(folLeftVal)}" ${isSaved ? 'disabled' : ''}>
+                                    ${rec.measurements?.dropLeft ? `<span class="input-group-text rec-drop" title="Падение стрелки на ${escapeHtml(rec.measurements.dropLeft)}">↓${escapeHtml(rec.measurements.dropLeft)}</span>` : ''}
                                 </div>
-                                <div class="input-group input-group-sm" style="width: 80px;">
+                                <div class="input-group input-group-sm rec-val">
                                     <span class="input-group-text px-1" style="font-size:0.7rem;">П</span>
                                     <input type="number" class="form-control fol-right-input ${folRightClass}" placeholder="" value="${escapeHtml(folRightVal)}" ${isSaved ? 'disabled' : ''}>
+                                    ${rec.measurements?.dropRight ? `<span class="input-group-text rec-drop" title="Падение стрелки на ${escapeHtml(rec.measurements.dropRight)}">↓${escapeHtml(rec.measurements.dropRight)}</span>` : ''}
                                 </div>
                                 ${!isSaved ? '<button class="btn btn-sm btn-success save-measurement px-2 py-0" style="font-size:0.75rem;">save</button>' : ''}
                             </div>
@@ -2841,8 +2843,8 @@ function renderFolChart(userId) {
 
     // ===== SVG-геометрия =====
     const padding = { top: 18, right: 12, bottom: points.length > 5 ? 52 : 36, left: 32 };
-    const chartH = 170;
-    const minGroupW = 40, maxGroupW = 64;
+    const chartH = 140;
+    const minGroupW = 34, maxGroupW = 46;
     const minWidth = padding.left + padding.right + points.length * minGroupW;
     // График не растягивается на весь экран: столбики стоят рядом, их легко сравнить
     const width = Math.max(Math.min(container.clientWidth || 0, padding.left + padding.right + points.length * maxGroupW), minWidth, 320);
@@ -2852,7 +2854,7 @@ function renderFolChart(userId) {
     const maxVal = 100;
     const yTicks = [0, 20, 40, 60, 80, 100];
     const groupW = innerW / points.length;
-    const barW = Math.min(groupW * 0.32, 15);
+    const barW = Math.min(groupW * 0.32, 11);
     const gap = Math.max(3, groupW * 0.06);
     const pairW = barW * 2 + gap;
     const baseY = padding.top + chartH;
@@ -2900,14 +2902,22 @@ function renderFolChart(userId) {
 
         // Левый столбик (позиция «Л»)
         svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - leftH).toFixed(1)}" width="${barW.toFixed(1)}" height="${leftH.toFixed(1)}" fill="${leftColors.fill}" stroke="${leftColors.stroke}" stroke-width="1" rx="2" />`;
+        if (p.dropL) {
+            const top = Math.min(100, p.left + p.dropL) / maxVal * chartH;
+            svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - top).toFixed(1)}" width="${barW.toFixed(1)}" height="${(top - leftH).toFixed(1)}" fill="none" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="3 2" />`;
+        }
         if (hasLeft) {
-            svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY - leftH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}${p.dropL ? "↓" : ""}</text>`;
+            svg += `<text x="${(p.dropL ? leftX + barW : leftX + barW / 2).toFixed(1)}" y="${(baseY - (p.dropL ? Math.min(100, p.left + p.dropL) / maxVal * chartH : leftH) - 4).toFixed(1)}" text-anchor="${p.dropL ? 'end' : 'middle'}" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}${p.dropL ? "↓" + esc(p.dropL) : ""}</text>`;
         }
 
         // Правый столбик (позиция «П»)
         svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - rightH).toFixed(1)}" width="${barW.toFixed(1)}" height="${rightH.toFixed(1)}" fill="${rightColors.fill}" stroke="${rightColors.stroke}" stroke-width="1" rx="2" />`;
+        if (p.dropR) {
+            const top = Math.min(100, p.right + p.dropR) / maxVal * chartH;
+            svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - top).toFixed(1)}" width="${barW.toFixed(1)}" height="${(top - rightH).toFixed(1)}" fill="none" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="3 2" />`;
+        }
         if (hasRight) {
-            svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY - rightH - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}${p.dropR ? "↓" : ""}</text>`;
+            svg += `<text x="${(p.dropR ? rightX + 0 : rightX + barW / 2).toFixed(1)}" y="${(baseY - (p.dropR ? Math.min(100, p.right + p.dropR) / maxVal * chartH : rightH) - 4).toFixed(1)}" text-anchor="${p.dropR ? 'start' : 'middle'}" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}${p.dropR ? "↓" + esc(p.dropR) : ""}</text>`;
         }
 
         // Короткая метка Л/П под столбиком
@@ -2942,7 +2952,7 @@ function renderFolChart(userId) {
             <span><span class="swatch" style="background:#ef4444; border-color:#991b1b;"></span>81–100</span>
         </div>
         <div style="text-align:center; font-size:11px; color:#64748b; margin-top:6px;">
-            Л — левая сторона, П — правая сторона · ↓ было падение стрелки · цвет по шкале КИП Фолля
+            Л — левая сторона, П — правая сторона · ${points.some(p => p.dropL || p.dropR) ? 'красный пунктир и ↓ — падение стрелки' : 'падений стрелки в этот день не записано'} · цвет по шкале КИП Фолля
         </div>`;
 
     // ===== Клик по метке точки → карточка точки =====

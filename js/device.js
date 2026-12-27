@@ -61,7 +61,7 @@
             if (!tg) return;
             const text = r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), kind = r.drop ? 'warn' : 'ok';
             if (!$('devNext').checked) {
-                say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. Нажмите «Записать» или измерьте ещё раз.' : tg.text + ': выбрали другую точку, значение не сохранено', kind);
+                say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. Нажмите «Записать» или измерьте ещё раз.' : tg.text + ': ' + (tg.drug ? window.FollDrugs.why(tg) : 'выбрали другую точку, значение не сохранено'), kind);
                 return;
             }
             const res = window.Foll.commit(tg, r.value, r.drop);
@@ -98,10 +98,11 @@
             else if (M.touch) { M.touch = null; target = null; }   // ушли со вкладки — замер отменён
         };
         es.addEventListener('state', e => {
-            online = e.data === 'on'; target = null; M.touch = null; paint();
+            online = e.data === 'on'; target = null; M.touch = null; paint(); window.FollDrugs?.state(online);
             if (online) ready(); else { show(null); say('Прибор не найден. Проверьте кабель и закройте AlfaMain и AlfaVRT.', 'warn'); }
         });
         es.onerror = () => {
+            if (online) window.FollDrugs?.state(false);
             online = false; target = null; M.touch = null; paint(); show(null);
             say('Нет связи. Запустите Pribor_Foll.exe на этом компьютере.', 'warn');
             access().then(a => {
@@ -141,6 +142,16 @@
         put('on', '1');
         history.replaceState(null, '', location.pathname + location.hash);
     }
-    window.FollDevice = { resume() { if (get('on') === '1' && !es) connect(); } };
+    // Команды ячейкам памяти (раздел «Препараты»)
+    async function cmd(op, cells) {
+        if (!online) return { ok: false, error: 'прибор не подключён' };
+        M.touch = null; target = null;
+        try {
+            const r = await fetch('http://127.0.0.1:47201/cmd?op=' + op + '&cells=' + cells.join(','), { method: 'POST', headers: { 'X-Voll': '1' } });
+            if (r.ok) return await r.json();
+        } catch (e) { /* ниже */ }
+        return { ok: false, error: 'программа прибора не выполнила команду. Нужна Pribor_Foll.exe версии 1.9 или новее' };
+    }
+    window.FollDevice = { cmd, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
     paint();
 })();

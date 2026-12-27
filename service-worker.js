@@ -37,6 +37,8 @@ const STATIC_URLS = [
     './js/programs.js',
     './js/foll.js',
     './js/foll-results.js',
+    './js/foll-drugs.js',
+    './foll-cells.json',
     './js/voll-meter.js',
     './js/device.js',
     './js/guard.js',

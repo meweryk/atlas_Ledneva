@@ -164,14 +164,14 @@
         if (mer < 0) mer = ms.map((m, i) => [m.points.filter(p => { const v = val(now, { m, p }); return has(v.l) || has(v.r); }).length, i]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
         $('resMer').innerHTML = ms.map((m, i) => `<option value="${i}"${i === mer ? ' selected' : ''}>${esc(m.code)} — ${esc(m.name)}</option>`).join('');
         $('resMerBars').innerHTML = bars(ms[mer].points.map(p => ({ m: ms[mer], p })));
-        $('resTable').innerHTML = table();
+        $('resTable').innerHTML = table() + (window.FollDrugs?.table(day) || '');
     }
 
     function print() {
         const sheet = document.createElement('div');
         sheet.id = 'printSheet';
         sheet.innerHTML = `<h1>Обследование по Фоллю</h1><p>${esc($('resUser').textContent)} · ${dateText(day)}${old ? ' · сравнение с ' + dateText(cmp) : ''}</p>` +
-            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${table()}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
+            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
         document.body.append(sheet);
         document.body.classList.add('print-sheet');
         const done = () => { document.body.classList.remove('print-sheet'); sheet.remove(); };
