@@ -88,8 +88,8 @@
     }
 
     // Развёрнутое описание: с правками пользователя, если они есть
-    function infoOf(p) {
-        if (!p.old) return '';
+    function infoOf(p, s) {
+        if (!p.old) return (s === 'r' && p.infoR) || p.info || '';
         for (const src of [pathologiesData, basePathologies]) {
             const found = (src || []).find(x => isLegacy(x.name))?.point.find(x => oldNo(x.name) === p.old);
             if (found && found.description) return found.description;
@@ -236,7 +236,7 @@
         $('follMerName').textContent = cur.m.name;
         $('follWhere').textContent = `${SIDES[side]} ${info.limb}, ${info.side}.`;
         $('follLoc').textContent = cur.p.loc ? cur.p.loc + '.' : 'Текстового описания места нет, смотрите рисунок.';
-        const text = infoOf(cur.p);
+        const text = infoOf(cur.p, side);
         if ($('follInfo').textContent !== text) $('follInfo').setAttribute('aria-expanded', 'false');
         $('follInfo').textContent = text;
         $('follInfo').hidden = !text;
@@ -249,6 +249,8 @@
 
         const v = values[recName(cur)] || {};
         $('follValE').value = v.e ?? '';
+        $('follRead').textContent = readingLine(v);
+        $('follRead').hidden = !$('follRead').textContent;
         [['follValL', 'l'], ['follValR', 'r']].forEach(([id, s]) => {
             $(id).value = v[s] ?? '';
             paintInput($(id));
@@ -313,6 +315,26 @@
         index = i;
         render();
         drawMap();
+    }
+
+    // Что означает показание: шкала Фолля по методическим рекомендациям Минздрава РФ № 98/232
+    function readingText(n) {
+        if (n >= 90) return 'общее воспаление';
+        if (n > 80) return 'частичное воспаление';
+        if (n > 65) return 'повышенная возбудимость';
+        if (n >= 49) return 'норма';
+        if (n >= 40) return 'начальное снижение функции';
+        if (n >= 30) return 'умеренное снижение функции';
+        if (n >= 20) return 'значительное снижение функции';
+        return 'резкое снижение функции';
+    }
+    function readingLine(v) {
+        const has = x => x !== null && x !== undefined;
+        const out = [];
+        if (has(v.l)) out.push(`Л ${v.l}: ${readingText(v.l)}`);
+        if (has(v.r)) out.push(`П ${v.r}: ${readingText(v.r)}`);
+        if (has(v.l) && has(v.r) && Math.abs(v.l - v.r) > 5) out.push(`разница сторон ${Math.round(Math.abs(v.l - v.r))}`);
+        return out.join(' · ');
     }
 
     // ---------- Запись показаний ----------
