@@ -2495,8 +2495,8 @@ function showUserRecords(userId) {
                 const folLeftVal = rec.measurements?.folLeft !== null && rec.measurements?.folLeft !== undefined ? rec.measurements.folLeft : '';
                 const folRightVal = rec.measurements?.folRight !== null && rec.measurements?.folRight !== undefined ? rec.measurements.folRight : '';
 
-                const folLeftClass = getFolClass(folLeftVal);
-                const folRightClass = getFolClass(folRightVal);
+                const folLeftClass = pathology === 'Фолль: Зоны' ? '' : getFolClass(folLeftVal);
+                const folRightClass = pathology === 'Фолль: Зоны' ? '' : getFolClass(folRightVal);
 
                 html += `
                     <div class="record-row mb-2 p-1 border rounded" data-record-id="${escapeHtml(rec.id)}">
@@ -2770,6 +2770,7 @@ function renderFolChart(userId) {
 
     const byDate = {};
     records.forEach(rec => {
+        if (rec.pathologyName === 'Фолль: Зоны') return;   // у зон своя норма, на шкале КИП их не показываем
         const dateStr = new Date(rec.timestamp).toLocaleDateString('ru-RU');
         if (!byDate[dateStr]) byDate[dateStr] = [];
         byDate[dateStr].push(rec);

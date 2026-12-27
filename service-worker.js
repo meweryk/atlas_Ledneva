@@ -36,6 +36,7 @@ const STATIC_URLS = [
     './pictures/splash-bg.webp',
     './js/programs.js',
     './js/foll.js',
+    './js/foll-results.js',
     './js/voll-meter.js',
     './js/device.js',
     './js/guard.js',
