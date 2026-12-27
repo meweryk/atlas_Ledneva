@@ -541,6 +541,7 @@
                             <select class="form-select form-select-sm" id="drugPoint" aria-label="Точка"></select>
                             <div class="drug-head"><b>В сумматоре</b><span id="drugLink"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="drugTransfer" title="Перенести то, что в сумматоре, на крупку, воду или таблетку">Перенести на носитель</button><button type="button" class="btn btn-sm btn-outline-secondary" id="drugClear">Отключить всё</button></div>
                             <div class="drug-chips" id="drugSum"></div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="drugTest">Проверить, влияет ли препарат</button>
                             <div id="drugDevice"></div>
                             <div class="drug-save"><div class="drug-result" id="drugResult"></div><button type="button" class="btn btn-success" id="drugSave">Записать</button></div>
                         </section>
@@ -579,6 +580,22 @@
                 </div>
             </div>
         </div>
+
+        <dialog class="foll-dialog drug-dialog" id="testDialog" aria-labelledby="testTitle">
+            <h3 id="testTitle">Влияет ли препарат на показание</h3>
+            <p class="res-note">Проверяем: <b id="testWhat"></b></p>
+            <p><b>Без рук, 40 секунд.</b> Закрепите оба электрода на чём-то неподвижном: резистор 47–100 кОм, влажная губка или лимон. Программа сама включает и отключает ячейку. Видно, меняет ли показание сам прибор.</p>
+            <p><b>Вслепую, 12 касаний.</b> Меряйте одну точку как обычно. Что подключено в этот момент, программа не показывает.</p>
+            <p id="testState" role="status"></p>
+            <div class="res-scroll" id="testOut"></div>
+            <div class="drug-btns">
+                <button type="button" class="btn btn-sm btn-success" id="testAuto">Без рук</button>
+                <button type="button" class="btn btn-sm btn-success" id="testBlind">Вслепую</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="testStop" hidden>Остановить</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="testCopy" hidden>Скопировать для чата</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="testClose">Закрыть</button>
+            </div>
+        </dialog>
 
         <dialog class="foll-dialog drug-dialog" id="drugDialog" aria-labelledby="cellTitle">
             <h3 id="cellTitle"></h3>

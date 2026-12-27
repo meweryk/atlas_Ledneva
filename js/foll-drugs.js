@@ -123,17 +123,19 @@
 
     // Замер с препаратом: вызывается из foll.js
     const target = () => {
+        if (blind) return { drug: true, blind: true, ready: !busy, text: `Касание ${blind.got.length + 1}` };
         const c = current();
         last = null; result();
         return { drug: true, point: c, cells: sum.slice(), ready: sent === sum.join(','), text: c ? `${c.key} ${c.side === 'l' ? 'Л' : 'П'}` : 'Точка не выбрана' };
     };
     function fill(t, value, drop) {
+        if (t.blind) return false;
         if (!t.point || !t.cells.length || !t.ready) return false;
         last = { t, value, drop: drop || 0 };
         result();
         return true;
     }
-    function why(t) { return !t.point ? 'Выберите точку с исходным показанием.' : !t.cells.length ? 'Выберите препарат в списке.' : 'Препарат ещё не подключён, повторите замер.'; }
+    function why(t) { return t.blind ? '' : !t.point ? 'Выберите точку с исходным показанием.' : !t.cells.length ? 'Выберите препарат в списке.' : 'Препарат ещё не подключён, повторите замер.'; }
     function record() {
         if (!last) return false;
         const u = user(), { t, value, drop } = last;
@@ -147,13 +149,13 @@
         save(); render();
         return true;
     }
-    function commit(t, value, drop) { return fill(t, value, drop) ? record() || 'Не записано: добавьте пользователя на вкладке «История».' : why(t); }
+    function commit(t, value, drop) { if (t.blind) return blindGot(t, value); return fill(t, value, drop) ? record() || 'Не записано: добавьте пользователя на вкладке «История».' : why(t); }
 
     // ---------- Показ ----------
     function result() {
         const c = current(), box = $('drugResult');
         $('drugSave').disabled = !last;
-        if (!last) { box.className = 'drug-result'; box.innerHTML = c ? `Исходное <b>${esc(c.value)}</b>. ${sum.length ? 'Коснитесь точки щупом.' : 'Выберите препарат слева.'}` : 'Выберите точку.'; return; }
+        if (!last) { box.className = 'drug-result'; if (blind) return; box.innerHTML = c ? `Исходное <b>${esc(c.value)}</b>. ${sum.length ? 'Коснитесь точки щупом.' : 'Выберите препарат слева.'}` : 'Выберите точку.'; return; }
         const v = verdict(last.t.point.value, last.value);
         box.className = 'drug-result' + (v[1] ? ' is-' + v[1] : '');
         box.innerHTML = `Было <b>${esc(last.t.point.value)}</b> → стало <b>${esc(last.value)}</b>${last.drop ? ` ↓${esc(last.drop)}` : ''}: ${v[0]}`;
@@ -279,6 +281,83 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
+    // ---------- Влияет ли ячейка на показание ----------
+    // «Без рук»: электроды стоят на постоянной нагрузке, программа сама в случайном порядке
+    // подключает ничего / выбранное / ячейку 241 (её AlfaVRT включает на заголовках групп).
+    // «Вслепую»: человек мерит как обычно и не знает, что сейчас подключено.
+    const test = $('testDialog');
+    let blind = null, stop = false, report = '';
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+    const f1 = x => x.toFixed(1).replace('.', ',');
+    const tell = (t, kind) => { $('testState').textContent = t; $('testState').className = 'res-note' + (kind ? ' is-' + kind : ''); };
+    // Разница считается настоящей, если она больше единицы и заметно больше разброса
+    const real = (d, se) => Math.abs(d) > 1 && Math.abs(d) > 2.3 * se;
+    const conclude = (d, se) => real(d, se) ? `показание ${d > 0 ? 'выше' : 'ниже'} на ${f1(Math.abs(d))}, это больше разброса` : `разницы не видно (${d > 0 ? '+' : ''}${f1(d)}, разброс ±${f1(2 * se)})`;
+    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
+    const names = () => sum.map(nameOf).join(' + ');
+    function openTest() {
+        if (!sum.length) { note('Сначала выберите препарат в списке.', 'warn'); return; }
+        if (!D()?.online() || !D().calibrated()) { note('Подключите прибор и сделайте калибровку.', 'warn'); return; }
+        report = ''; $('testOut').innerHTML = ''; $('testWhat').textContent = names();
+        tell(''); buttons(false); test.showModal();
+    }
+    const connect = async c => { const r = await run(c.length ? 'connect' : 'clear', c); sent = '?'; if (!r.ok) throw new Error(r.error); };
+    async function auto() {
+        const states = [['ничего', []], ['выбранное', sum.slice()], ['ячейка 241', [241]]], N = 8, got = states.map(() => []);
+        stop = false; report = ''; buttons(true);
+        try {
+            for (let k = 0; k < N; k++) for (const i of shuffle([0, 1, 2])) {
+                if (stop) throw new Error('Остановлено.');
+                tell(`Проверяю, круг ${k + 1} из ${N}. Не трогайте электроды.`);
+                await connect(states[i][1]);
+                await new Promise(r => setTimeout(r, 400));
+                const v = await D().sample(900);
+                if (v === null) throw new Error('Прибор перестал отвечать.');
+                if (v < 5) throw new Error('Нет контакта. Закрепите оба электрода на нагрузке и повторите.');
+                got[i].push(v);
+            }
+            const rows = states.map((s, i) => { if (!i) return [s[0], got[0], '']; const d = got[i].map((v, k) => v - got[0][k]); return [s[0], got[i], conclude(mean(d), sd(d) / Math.sqrt(N))]; });
+            show('Без рук', rows, N);
+        } catch (e) { tell(e.message, 'warn'); }
+        buttons(false); sync();
+    }
+    function show(kind, rows, n) {
+        $('testOut').innerHTML = '<table class="res-table"><thead><tr><th>Подключено</th><th>Среднее</th><th>Вывод</th></tr></thead><tbody>' + rows.map(r => `<tr><td>${esc(r[0])}</td><td>${f1(mean(r[1]))}</td><td style="white-space:normal">${esc(r[2])}</td></tr>`).join('') + '</tbody></table>';
+        report = [`Проверка влияния: ${kind}, препарат: ${names()}`, ...rows.map(r => `${r[0]}: ${r[1].map(v => v.toFixed(1)).join(' ')} | среднее ${mean(r[1]).toFixed(1)}${r[2] ? ' | ' + r[2] : ''}`)].join('\n');
+        tell('Готово.', 'ok');
+    }
+    const BLIND = 12;
+    async function blindStart() {
+        report = ''; $('testOut').innerHTML = ''; stop = false;
+        blind = { plan: shuffle(Array.from({ length: BLIND }, (_, i) => i % 2)), got: [] };
+        buttons(true); tell('Готовлю первое касание…'); await blindNext();
+    }
+    async function blindNext() {
+        const k = blind.got.length;
+        try { await connect(blind.plan[k] ? sum.slice() : []); } catch (e) { blind = null; tell(e.message, 'warn'); buttons(false); sync(); return; }
+        tell(`Касание ${k + 1} из ${BLIND}: измерьте одну и ту же точку с одинаковым нажимом.`, 'ok');
+    }
+    function blindGot(t, value) {
+        if (!blind || !t.ready) return 'повторите касание';
+        blind.got.push(value);
+        if (blind.got.length < BLIND) { blindNext(); return true; }
+        const a = blind.got.filter((_, i) => !blind.plan[i]), b = blind.got.filter((_, i) => blind.plan[i]);
+        blind = null;
+        show('вслепую', [['ничего', a, ''], ['выбранное', b, conclude(mean(b) - mean(a), Math.sqrt(sd(a) ** 2 / a.length + sd(b) ** 2 / b.length))]]);
+        buttons(false); sync();
+        return true;
+    }
+    function halt() { stop = true; if (blind) { blind = null; tell('Остановлено.'); buttons(false); sync(); } }
+    $('drugTest').addEventListener('click', openTest);
+    $('testAuto').addEventListener('click', auto);
+    $('testBlind').addEventListener('click', blindStart);
+    $('testStop').addEventListener('click', halt);
+    $('testClose').addEventListener('click', () => test.close());
+    test.addEventListener('close', halt);
+    $('testCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(report); tell('Скопировано, вставьте в чат.', 'ok'); } catch (e) { tell(report); } });
+
     // ---------- События ----------
     $('drugFind').addEventListener('input', drawList);
     $('drugList').addEventListener('click', e => {
@@ -319,6 +398,7 @@
             render(); sync();
         },
         // Уходим из раздела: препараты отключаем, иначе они исказили бы обычный замер
+        blind: () => !!blind,
         leave() { clearTimeout(timer); if (sent && D()?.online()) D().cmd('clear', []); sent = ''; last = null; },
         state(on) { sent = on ? '' : '?'; if (!$('follDrugs').hidden) { paint(); if (on) sync(); } },
         table(day) {

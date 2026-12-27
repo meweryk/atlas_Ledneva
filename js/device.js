@@ -60,6 +60,7 @@
             show(r.value);
             if (!tg) return;
             const text = r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), kind = r.drop ? 'warn' : 'ok';
+            if (tg.blind) { const res = window.Foll.commit(tg, r.value, r.drop); say(res === true ? 'Принято: ' + r.value : res, res === true ? 'ok' : 'warn'); return; }
             if (!$('devNext').checked) {
                 say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. Нажмите «Записать» или измерьте ещё раз.' : tg.text + ': ' + (tg.drug ? window.FollDrugs.why(tg) : 'выбрали другую точку, значение не сохранено'), kind);
                 return;
@@ -94,6 +95,7 @@
         es = new EventSource(URL_);
         say('Соединяюсь… Если браузер спросит про доступ к приложениям на устройстве, разрешите.');
         es.onmessage = e => {
+            if (grab) { grab.push(+e.data); return; }
             if (visible() && !$('follDialog').open) M.push(+e.data, performance.now());
             else if (M.touch) { M.touch = null; target = null; }   // ушли со вкладки — замер отменён
         };
@@ -142,6 +144,15 @@
         put('on', '1');
         history.replaceState(null, '', location.pathname + location.hash);
     }
+    // Среднее показание за отрезок времени, без захвата и падения (проверка влияния)
+    let grab = null;
+    async function sample(ms) {
+        M.touch = null; target = null; grab = [];
+        await new Promise(r => setTimeout(r, ms));
+        const a = grab; grab = null;
+        if (a.length < 5) return null;
+        return window.VollMeter.fix(Math.min(99, window.VollMeter.mean(a.map(raw => 100000 / raw)) / M.K * 99));
+    }
     // Команды ячейкам памяти (раздел «Препараты»)
     async function cmd(op, cells) {
         if (!online) return { ok: false, error: 'прибор не подключён' };
@@ -152,6 +163,6 @@
         } catch (e) { /* ниже */ }
         return { ok: false, error: 'программа прибора не выполнила команду. Нужна Pribor_Foll.exe версии 1.9 или новее' };
     }
-    window.FollDevice = { cmd, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
+    window.FollDevice = { cmd, sample, calibrated: () => !!M.K, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
     paint();
 })();
