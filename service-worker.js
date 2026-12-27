@@ -228,6 +228,9 @@ self.addEventListener('fetch', event => {
     
     const url = new URL(request.url);
     
+    // ---- APK Android-приложения: качается напрямую, в офлайн-копию не попадает ----
+    if (url.origin === self.location.origin && url.pathname.includes('/dl/')) return;
+    
     // ---- Cross-origin (Google Fonts и т. п.) ----
     if (url.origin !== self.location.origin) {
         event.respondWith(

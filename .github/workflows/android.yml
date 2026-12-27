@@ -1,11 +1,11 @@
-# Сборка Android-приложения (APK) из этого же репозитория.
-#  - на каждый PR: APK как артефакт сборки (для проверки);
-#  - на каждое слияние в main: новый релиз с APK, ссылка на скачивание всегда одна:
-#    https://github.com/meweryk/atlas_Ledneva/releases/latest/download/atlas.apk
+# Сайт и Android-приложение выпускаются вместе, одним действием:
+#  - на каждый PR: пробная сборка APK (файл нигде не публикуется);
+#  - на каждое слияние в main: сайт со свежим APK внутри публикуется на GitHub Pages.
+# APK нет ни среди файлов репозитория, ни в Releases, ни в артефактах Actions — только на сайте, в папке dl/.
+# В настройках репозитория: Settings → Pages → Source → GitHub Actions.
 # Подпись: секреты MW_KEYSTORE_BASE64 и MW_KEYSTORE_PASSWORD (Settings → Secrets → Actions).
-# Ключ тот же, что у MIDI Bells (псевдоним midibells). Без секретов APK собирается с временной подписью
-# только как артефакт для проверки, а релиз не выпускается: поверх него нельзя было бы поставить обновление.
-name: Android APK
+# Без них сайт не публикуется: иначе с него пропало бы приложение.
+name: Сайт и Android APK
 
 on:
   push:
@@ -14,16 +14,21 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+  actions: write      # удалить служебный архив сайта после публикации
 
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      ready: ${{ steps.site.outputs.ready }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +67,7 @@ jobs:
           PW_RAW: ${{ secrets.MW_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KS" ]; then
-            echo "::warning::Секрет MW_KEYSTORE_BASE64 не задан: APK с временной подписью, релиз не выпускается"
+            echo "::warning::Секрет MW_KEYSTORE_BASE64 не задан: APK с временной подписью, сайт не публикуется"
             exit 0
           fi
           PW=$(printf '%s' "$PW_RAW" | tr -d '\r\n')
@@ -83,25 +88,48 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease \
             -PmwVersionCode="$MW_VERSION_CODE" -PmwVersionName="$MW_VERSION_NAME"
-          mkdir -p "$GITHUB_WORKSPACE/out"
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/atlas.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/atlas-$MW_VERSION_NAME.apk"
           rm -f "$RUNNER_TEMP/release.jks"
-          ls -la "$GITHUB_WORKSPACE/out"
+          ls -la app/build/outputs/apk/release
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: atlas-${{ env.MW_VERSION_NAME }}-${{ env.MW_VERSION_CODE }}
-          path: out/atlas.apk
-          retention-days: 30
-
-      - name: Релиз (только main)
+      # ---------- Публикация (только main и только с постоянной подписью) ----------
+      - name: Сайт вместе с APK
+        id: site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.MW_KEYSTORE_FILE != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
+          rm -rf app .github .gitignore
+          mkdir -p dl
+          cp "$GITHUB_WORKSPACE/app/android/app/build/outputs/apk/release/app-release.apk" dl/atlas.apk
+          printf '{"name":"%s","code":%s,"size":%s}\n' "$MW_VERSION_NAME" "$MW_VERSION_CODE" "$(stat -c %s dl/atlas.apk)" > dl/version.json
+          cat dl/version.json
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.ready == '1'
+        with:
+          path: ${{ runner.temp }}/site
+          retention-days: 1
+
+  publish:
+    needs: apk
+    if: needs.apk.outputs.ready == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: pages
+
+      # Архив сайта (в нём APK) сразу убираем, чтобы его нельзя было скачать из Actions
+      - name: Убрать архив сайта
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="apk-v${MW_VERSION_NAME}-${MW_VERSION_CODE}"
-          gh release create "$TAG" out/atlas.apk "out/atlas-$MW_VERSION_NAME.apk" \
-            --target "$GITHUB_SHA" --latest \
-            --title "Атлас $MW_VERSION_NAME (сборка $MW_VERSION_CODE)" \
-            --notes "APK для Android 7+. Установите поверх прежней версии — записи и точки сохранятся. Постоянная ссылка: https://github.com/${{ github.repository }}/releases/latest/download/atlas.apk"
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
