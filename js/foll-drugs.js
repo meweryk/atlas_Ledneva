@@ -1,0 +1,330 @@
+/* ============================================================
+   foll-drugs.js — раздел «Препараты» вкладки «Фолль» (как в AlfaMain).
+   • Список ячеек памяти прибора: foll-cells.json (бывший mrkinf.txt)
+     и свои записи пользователя поверх него.
+   • Сумматор: выбранные ячейки подключаются в цепь замера.
+   • Замер с препаратом сравнивается с исходным показанием точки.
+   • Рецепт, трансфер, запись вещества в ячейку, стирание одной ячейки.
+   Команды прибору отправляет device.js через Pribor_Foll.exe.
+   ============================================================ */
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    if (!$('follDrugs')) return;
+    const F = window.Foll, KEY = 'atlas_ledneva_foll_drugs', CELLS = 256, MAX = 20;
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const has = v => v !== null && v !== undefined;
+    const isCell = n => Number.isInteger(n) && n >= 0 && n < CELLS;
+    const D = () => window.FollDevice;
+
+    let groups = null;          // [{name, cells: [[номер, название]]}]
+    let store = null;           // { names: {номер: название|null}, tests: [], recipe: {пользователь: [номера]} }
+    let sum = [];               // сумматор: что выбрано
+    let sent = '';              // что реально подключено в приборе
+    let map = '';               // занятость ячеек после проверки памяти
+    let point = null;           // { key, side } — точка, на которой проверяем
+    let last = null;            // незаписанный результат
+    let busy = false;
+
+    // ---------- Хранение ----------
+    function load() {
+        let s = null;
+        try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* начнём заново */ }
+        const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+        s = obj(s);
+        // данные могли прийти из чужой резервной копии — берём только ожидаемое
+        const names = {}, recipe = {};
+        Object.entries(obj(s.names)).forEach(([n, t]) => { if (isCell(+n)) names[+n] = t === null ? null : String(t).slice(0, 120); });
+        Object.entries(obj(s.recipe)).forEach(([u, a]) => { if (Array.isArray(a)) recipe[String(u)] = a.filter(isCell).slice(0, MAX); });
+        const num = v => typeof v === 'number' && Number.isFinite(v) ? v : 0;
+        const tests = (Array.isArray(s.tests) ? s.tests : []).filter(t => t && typeof t === 'object').slice(-3000).map(t => ({
+            id: String(t.id || ''), user: String(t.user || ''), t: num(t.t), point: String(t.point || '').slice(0, 40), side: t.side === 'r' ? 'r' : 'l',
+            cells: (Array.isArray(t.cells) ? t.cells : []).filter(isCell), names: (Array.isArray(t.names) ? t.names : []).map(x => String(x).slice(0, 120)),
+            before: num(t.before), after: num(t.after), drop: num(t.drop)
+        }));
+        store = { names, tests, recipe };
+    }
+    function save() {
+        try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { alert('Не удалось сохранить: память браузера переполнена.'); }
+    }
+    const user = () => typeof getActiveUser === 'function' ? getActiveUser() : null;
+    const recipe = () => store.recipe[user()?.id || ''] || [];
+    const setRecipe = a => { store.recipe[user()?.id || ''] = a; save(); };
+
+    async function loadCells() {
+        if (groups) return true;
+        try {
+            const r = await fetch('./foll-cells.json');
+            if (!r.ok) throw new Error(r.status);
+            groups = (await r.json()).groups;
+        } catch (e) { return false; }
+        return true;
+    }
+    // Все записи с учётом своих названий
+    function all() {
+        const known = new Set(), out = groups.map(g => ({ name: g.name, cells: g.cells.map(([n, t]) => { known.add(n); return [n, n in store.names ? store.names[n] : t]; }).filter(c => c[1]) }));
+        const own = Object.entries(store.names).map(([n, t]) => [+n, t]).filter(([n, t]) => t && !known.has(n)).sort((a, b) => a[0] - b[0]);
+        return own.length ? [{ name: 'Мои записи', cells: own }, ...out] : out;
+    }
+    function nameOf(n) { for (const g of all()) for (const c of g.cells) if (c[0] === n) return c[1]; return 'Ячейка ' + n; }
+    const isFactory = n => groups.some(g => g.cells.some(c => c[0] === n));
+    const isNamed = n => all().some(g => g.cells.some(c => c[0] === n));
+
+    // ---------- Правило AlfaMain ----------
+    function verdict(before, after) {
+        const ok = before <= 20 ? after >= 30 && after <= 65 : before <= 28 ? after >= 40 && after <= 65 : before < 49 ? after >= 48 && after <= 65 : before > 65 ? after >= 48 && after <= 65 : false;
+        if (ok) return ['подошёл', 'ok'];
+        const norm = v => v >= 49 && v <= 65;
+        if (norm(before)) return norm(after) ? ['осталось в норме', ''] : ['вышло из нормы', 'warn'];
+        if (Math.abs(after - before) <= 2) return ['не влияет', ''];
+        return [Math.abs(after - 57) < Math.abs(before - 57) ? 'ближе к норме' : 'дальше от нормы', Math.abs(after - 57) < Math.abs(before - 57) ? '' : 'warn'];
+    }
+
+    // ---------- Точка ----------
+    // Точки с исходным показанием за сегодня
+    function measured() {
+        const v = F.values(new Date().toDateString()), out = [];
+        F.data().meridians.forEach(m => m.points.forEach(p => {
+            const it = { m, p }, x = v[F.recName(it)];
+            if (x) ['l', 'r'].forEach(s => { if (has(x[s])) out.push({ key: F.label(it), side: s, value: x[s], name: s === 'r' && p.nameR ? p.nameR : p.name }); });
+        }));
+        return out;
+    }
+    const current = () => measured().find(q => point && q.key === point.key && q.side === point.side) || null;
+
+    // ---------- Прибор ----------
+    async function run(op, cells) {
+        if (busy) return { ok: false, error: 'прибор занят предыдущей командой' };
+        busy = true; paint();
+        try { return await D().cmd(op, cells); } finally { busy = false; paint(); }
+    }
+    // Подключить в приборе то, что выбрано
+    let timer = 0;
+    function sync() {
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+            if (busy) { sync(); return; }
+            const want = sum.join(',');
+            if (!D().online() || want === sent) { paint(); return; }
+            const r = await run(sum.length ? 'connect' : 'clear', sum);
+            if (r.ok) sent = want; else { sent = '?'; note(r.error, 'warn'); }
+            paint();
+            if (r.ok && sum.join(',') !== want) sync();
+        }, 200);
+    }
+    function toggle(n) {
+        if (sum.includes(n)) sum = sum.filter(x => x !== n);
+        else if (sum.length >= MAX) { note(`В сумматор помещается не больше ${MAX} записей.`, 'warn'); return; }
+        else sum = [...sum, n];
+        last = null;
+        render(); sync();
+    }
+    function note(t, kind) { $('drugNote').textContent = t || ''; $('drugNote').className = 'res-note' + (kind ? ' is-' + kind : ''); }
+
+    // Замер с препаратом: вызывается из foll.js
+    const target = () => {
+        const c = current();
+        last = null; result();
+        return { drug: true, point: c, cells: sum.slice(), ready: sent === sum.join(','), text: c ? `${c.key} ${c.side === 'l' ? 'Л' : 'П'}` : 'Точка не выбрана' };
+    };
+    function fill(t, value, drop) {
+        if (!t.point || !t.cells.length || !t.ready) return false;
+        last = { t, value, drop: drop || 0 };
+        result();
+        return true;
+    }
+    function why(t) { return !t.point ? 'Выберите точку с исходным показанием.' : !t.cells.length ? 'Выберите препарат в списке.' : 'Препарат ещё не подключён, повторите замер.'; }
+    function record() {
+        if (!last) return false;
+        const u = user(), { t, value, drop } = last;
+        if (!u) { note('Сначала добавьте пользователя на вкладке «История».', 'warn'); return false; }
+        store.tests.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), user: u.id, t: Date.now(), point: t.point.key, side: t.point.side, cells: t.cells, names: t.cells.map(nameOf), before: t.point.value, after: value, drop });
+        if (verdict(t.point.value, value)[0] === 'подошёл') {
+            const add = t.cells.filter(n => !recipe().includes(n));
+            if (add.length && recipe().length + add.length <= MAX) { setRecipe([...recipe(), ...add]); note('Препарат подошёл и добавлен в рецепт.', 'ok'); }
+        }
+        last = null;
+        save(); render();
+        return true;
+    }
+    function commit(t, value, drop) { return fill(t, value, drop) ? record() || 'Не записано: добавьте пользователя на вкладке «История».' : why(t); }
+
+    // ---------- Показ ----------
+    function result() {
+        const c = current(), box = $('drugResult');
+        $('drugSave').disabled = !last;
+        if (!last) { box.className = 'drug-result'; box.innerHTML = c ? `Исходное <b>${esc(c.value)}</b>. ${sum.length ? 'Коснитесь точки щупом.' : 'Выберите препарат слева.'}` : 'Выберите точку.'; return; }
+        const v = verdict(last.t.point.value, last.value);
+        box.className = 'drug-result' + (v[1] ? ' is-' + v[1] : '');
+        box.innerHTML = `Было <b>${esc(last.t.point.value)}</b> → стало <b>${esc(last.value)}</b>${last.drop ? ` ↓${esc(last.drop)}` : ''}: ${v[0]}`;
+    }
+    const chips = a => a.map(n => `<button type="button" class="drug-chip" data-off="${n}" title="Убрать">${esc(nameOf(n))} <span>×</span></button>`).join('');
+    function testRows(list, del) {
+        return list.map(t => { const v = verdict(t.before, t.after); return `<tr><td><b>${esc(t.point)}</b> ${t.side === 'l' ? 'Л' : 'П'}</td><td>${t.names.map(esc).join(' + ')}</td><td>${esc(t.before)}</td><td>${esc(t.after)}${t.drop ? ` ↓${esc(t.drop)}` : ''}</td><td class="${v[1] ? 'is-' + v[1] : ''}">${v[0]}</td>${del ? `<td><button type="button" class="drug-x" data-del="${esc(t.id)}" aria-label="Убрать проверку">×</button></td>` : ''}</tr>`; }).join('');
+    }
+    const HEAD = '<thead><tr><th>Точка</th><th>Препарат</th><th>Было</th><th>Стало</th><th>Итог</th>';
+    const testsOf = day => store.tests.filter(t => t.user === user()?.id && new Date(t.t).toDateString() === day);
+
+    function drawList() {
+        const q = $('drugFind').value.trim().toLowerCase();
+        const open = new Set([...document.querySelectorAll('#drugList details[open]')].map(d => d.dataset.g));
+        $('drugList').innerHTML = all().map(g => {
+            const cells = g.cells.filter(c => !q || c[1].toLowerCase().includes(q) || String(c[0]) === q);
+            if (!cells.length) return '';
+            const on = cells.filter(c => sum.includes(c[0])).length;
+            return `<details data-g="${esc(g.name)}"${q || open.has(g.name) || on || g.name === 'Мои записи' ? ' open' : ''}><summary>${esc(g.name)} <span>${on ? on + ' / ' : ''}${cells.length}</span></summary>` + cells.map(([n, t]) =>
+                `<div class="drug-row${sum.includes(n) ? ' is-on' : ''}"><button type="button" data-n="${n}" aria-pressed="${sum.includes(n)}">${esc(t)}</button>` +
+                `<button type="button" class="drug-cell${map && map[n] === '0' ? ' is-free' : ''}" data-cell="${n}" title="Ячейка ${n}${map ? map[n] === '1' ? ', занята' : ', в приборе свободна' : ''}">${n}</button></div>`).join('') + '</details>';
+        }).join('') || '<p class="res-note m-2">Ничего не найдено.</p>';
+    }
+    function paint() {
+        const on = !!D() && D().online() && !busy;
+        ['drugScan', 'drugRecord'].forEach(id => { $(id).disabled = !on; });
+        $('drugTransfer').disabled = !on || !sum.length;
+        $('drugLink').textContent = !sum.length ? '' : !D()?.online() ? 'прибор не подключён' : busy ? 'подключаю…' : sent === sum.join(',') ? 'подключено в приборе' : 'не подключено';
+    }
+    function render() {
+        if (!groups || !F.data()) return;
+        const list = measured();
+        if (!current()) point = list[0] ? { key: list[0].key, side: list[0].side } : null;
+        $('drugPoint').innerHTML = list.length ? list.map(q => `<option value="${esc(q.key + '|' + q.side)}"${point && q.key === point.key && q.side === point.side ? ' selected' : ''}>${esc(q.key)} ${q.side === 'l' ? 'Л' : 'П'}: ${esc(q.value)} · ${esc(q.name)}</option>`).join('') : '<option>Сначала измерьте точку в разделе «Замеры»</option>';
+        $('drugPoint').disabled = !list.length;
+        drawList();
+        $('drugSum').innerHTML = sum.length ? chips(sum) : '<span class="res-note">Пусто. Нажмите на препарат в списке.</span>';
+        $('drugClear').hidden = !sum.length;
+        const rec = recipe(), tests = testsOf(new Date().toDateString()).slice().reverse();
+        $('drugRecipe').innerHTML = rec.length ? rec.map(n => `<button type="button" class="drug-chip" data-unrec="${n}" title="Убрать из рецепта">${esc(nameOf(n))} <span>×</span></button>`).join('') : '<span class="res-note">Сюда попадают препараты, которые подошли.</span>';
+        $('drugUseRecipe').hidden = !rec.length;
+        $('drugAddRecipe').hidden = !sum.length;
+        $('drugTests').innerHTML = tests.length ? `<table class="res-table">${HEAD}<th></th></tr></thead><tbody>${testRows(tests, true)}</tbody></table>` : '<p class="res-note">Проверок сегодня нет.</p>';
+        result(); paint();
+    }
+
+    // ---------- Ячейка: название, проверка, запись, стирание ----------
+    const dlg = $('drugDialog');
+    let cell = null, making = false;
+    const say = (t, kind) => { $('cellState').textContent = t; $('cellState').className = 'res-note' + (kind ? ' is-' + kind : ''); };
+    function firstFree() { for (let n = 0; n < CELLS; n++) if (map ? map[n] === '0' && !isNamed(n) && n !== 241 : !isNamed(n) && n !== 241) return n; return null; }
+    function openCell(n, record) {
+        cell = n; making = record;
+        $('cellTitle').textContent = record ? 'Записать вещество' : 'Ячейка ' + n;
+        $('cellHow').hidden = !record;
+        $('cellNo').value = n ?? ''; $('cellNo').disabled = !record;
+        $('cellName').value = record ? '' : nameOf(n);
+        $('cellSave').textContent = record ? 'Получить и записать' : 'Сохранить название';
+        $('cellCheck').hidden = record; $('cellErase').hidden = record; $('cellEraseBox').hidden = true; $('cellSure').value = '';
+        const on = !!D() && D().online();
+        $('cellCheck').disabled = $('cellErase').disabled = !on;
+        $('cellSave').disabled = record && !on;
+        say(record ? '' : isFactory(n) ? 'Заводская запись прибора.' : 'Ваша запись.');
+        dlg.showModal(); $('cellName').focus();
+    }
+    const cleanName = () => $('cellName').value.replace(/[/*@]/g, ' ').replace(/\s+/g, ' ').trim();
+    const lock = on => dlg.querySelectorAll('button').forEach(b => { b.disabled = on; });
+    async function saveCell() {
+        const name = cleanName();
+        if (!name) { say('Введите название.', 'warn'); return; }
+        if (!making) { store.names[cell] = name; save(); dlg.close(); render(); return; }
+        const n = Number($('cellNo').value);
+        if (!isCell(n)) { say('Номер ячейки: от 0 до 255.', 'warn'); return; }
+        if (isNamed(n)) { say(`Ячейка ${n} занята: «${nameOf(n)}». Выберите другую.`, 'warn'); return; }
+        lock(true); say('Записываю, не убирайте вещество…');
+        const r = await run('record', [n]);
+        lock(false);
+        sent = '?'; sum = [];
+        if (!r.ok) { say('Не записано: ' + r.error, 'warn'); render(); return; }
+        store.names[n] = name; save();
+        if (map) map = map.slice(0, n) + '1' + map.slice(n + 1);
+        dlg.close(); $('drugFind').value = ''; render();
+        note(`Записано: «${name}», ячейка ${n}.`, 'ok');
+    }
+    async function eraseCell() {
+        if ($('cellEraseBox').hidden) {
+            $('cellEraseBox').hidden = false;
+            $('cellEraseText').textContent = `Ячейка ${cell}, «${nameOf(cell)}», будет стёрта из прибора навсегда.${isFactory(cell) ? ' Это заводская запись, вернуть её нельзя.' : ''} Чтобы подтвердить, введите номер ячейки:`;
+            $('cellSure').focus();
+            return;
+        }
+        if ($('cellSure').value.trim() !== String(cell)) { say('Номер не совпадает, ничего не стёрто.', 'warn'); return; }
+        lock(true); say('Стираю…');
+        const r = await run('erase', [cell]);
+        lock(false);
+        sent = '?'; sum = [];
+        if (!r.ok) { say('Не стёрто: ' + r.error, 'warn'); render(); return; }
+        const was = nameOf(cell);
+        if (isFactory(cell)) store.names[cell] = null; else delete store.names[cell];
+        save();
+        setRecipe(recipe().filter(n => n !== cell));
+        if (map) map = map.slice(0, cell) + '0' + map.slice(cell + 1);
+        dlg.close(); render();
+        note(`Стёрта ячейка ${cell}: «${was}».`, 'ok');
+    }
+    async function scan() {
+        note('Проверяю 256 ячеек…');
+        const r = await run('scan', []);
+        sent = '?';
+        if (!r.ok) { note(r.error, 'warn'); return; }
+        map = /^[01]{256}$/.test(r.map) ? r.map : '';
+        const used = [...map].filter(x => x === '1').length, named = all().flatMap(g => g.cells.map(c => c[0]));
+        const lost = named.filter(n => map[n] === '0'), extra = [...map].map((x, n) => x === '1' && !named.includes(n) && n !== 241 ? n : -1).filter(n => n >= 0);
+        note(`Занято ${used}, свободно ${CELLS - used}.` + (lost.length ? ` С названием, но пустые: ${lost.length > 12 ? lost.length + ' шт.' : lost.join(', ')}.` : '') + (extra.length ? ` Заняты, но без названия: ${extra.length > 12 ? extra.length + ' шт.' : extra.join(', ')}.` : ''), lost.length || extra.length ? 'warn' : 'ok');
+        drawList(); sync();
+    }
+    // Список в том же виде, что mrkinf.txt: название/ячейка/справка
+    function exportList() {
+        const text = all().map(g => `.     ${g.name}/241/\r\n` + g.cells.map(([n, t]) => `${t}/${n}/`).join('\r\n')).join('\r\n') + '\r\n@';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' }));
+        a.download = 'yacheyki_pribora.txt'; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // ---------- События ----------
+    $('drugFind').addEventListener('input', drawList);
+    $('drugList').addEventListener('click', e => {
+        const b = e.target.closest('[data-n]'), c = e.target.closest('[data-cell]');
+        if (b) toggle(+b.dataset.n); else if (c) openCell(+c.dataset.cell, false);
+    });
+    $('drugPoint').addEventListener('change', e => { const [key, side] = e.target.value.split('|'); point = { key, side }; last = null; result(); });
+    $('drugSum').addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b) toggle(+b.dataset.off); });
+    $('drugClear').addEventListener('click', () => { sum = []; last = null; render(); sync(); });
+    $('drugSave').addEventListener('click', record);
+    $('drugRecipe').addEventListener('click', e => { const b = e.target.closest('[data-unrec]'); if (b) { setRecipe(recipe().filter(n => n !== +b.dataset.unrec)); render(); } });
+    $('drugUseRecipe').addEventListener('click', () => { sum = recipe().slice(); last = null; render(); sync(); });
+    $('drugAddRecipe').addEventListener('click', () => { setRecipe([...new Set([...recipe(), ...sum])].slice(0, MAX)); render(); });
+    $('drugTests').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) { store.tests = store.tests.filter(t => t.id !== b.dataset.del); save(); render(); } });
+    $('drugTransfer').addEventListener('click', async () => {
+        if (!await window.atlasConfirm(`Перенести на носитель: ${sum.map(nameOf).join(', ')}?\n\nПоложите крупку, воду или таблетку в чашку прибора.`)) return;
+        note('Переношу…');
+        const r = await run('transfer', sum);
+        note(r.ok ? 'Трансфер окончен. Можно убрать носитель.' : 'Не перенесено: ' + r.error, r.ok ? 'ok' : 'warn');
+    });
+    $('drugRecord').addEventListener('click', () => { const n = firstFree(); if (n === null) note('Свободных ячеек нет.', 'warn'); else openCell(n, true); });
+    $('drugScan').addEventListener('click', scan);
+    $('drugExport').addEventListener('click', exportList);
+    $('cellSave').addEventListener('click', saveCell);
+    $('cellErase').addEventListener('click', eraseCell);
+    $('cellCheck').addEventListener('click', async () => {
+        const r = await run('check', [cell]);
+        sent = '?'; sync();
+        say(!r.ok ? r.error : r.busy ? `Ячейка ${cell} занята.` : `Ячейка ${cell} свободна.`, r.ok ? 'ok' : 'warn');
+    });
+    $('cellClose').addEventListener('click', () => dlg.close());
+
+    window.FollDrugs = {
+        target, fill, commit, why,
+        async show() {
+            load();
+            if (!(await loadCells())) { note('Не удалось загрузить список ячеек. Проверьте интернет.', 'warn'); return; }
+            render(); sync();
+        },
+        // Уходим из раздела: препараты отключаем, иначе они исказили бы обычный замер
+        leave() { clearTimeout(timer); if (sent && D()?.online()) D().cmd('clear', []); sent = ''; last = null; },
+        state(on) { sent = on ? '' : '?'; if (!$('follDrugs').hidden) { paint(); if (on) sync(); } },
+        table(day) {
+            if (!store) load();
+            const list = testsOf(day);
+            return list.length ? `<h2>Препараты</h2><table class="res-table">${HEAD}</tr></thead><tbody>${testRows(list, false)}</tbody></table>` : '';
+        }
+    };
+})();

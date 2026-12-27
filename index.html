@@ -462,6 +462,7 @@
                     <div class="btn-group btn-group-sm" id="follSections" role="group" aria-label="Раздел">
                         <button type="button" class="btn btn-outline-secondary active" data-section="measure" aria-pressed="true">Замеры</button>
                         <button type="button" class="btn btn-outline-secondary" data-section="results" aria-pressed="false">Результаты</button>
+                        <button type="button" class="btn btn-outline-secondary" data-section="drugs" aria-pressed="false">Препараты</button>
                     </div>
                     <div class="btn-group btn-group-sm" id="follModes" role="group" aria-label="Режим">
                         <button type="button" class="btn btn-outline-secondary" data-mode="kip" title="Контрольные измерительные пункты">КИП</button>
@@ -523,6 +524,37 @@
                         </div>
                     </section>
                 </div>
+                <div class="foll-results foll-drugs" id="follDrugs" hidden>
+                    <section class="res-card drug-left">
+                        <input type="search" class="form-control form-control-sm" id="drugFind" placeholder="Найти препарат или номер ячейки" aria-label="Найти препарат">
+                        <div class="drug-list" id="drugList"></div>
+                        <div class="drug-btns">
+                            <button type="button" class="btn btn-sm btn-success" id="drugRecord">Записать вещество</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="drugScan" title="Какие ячейки заняты в приборе">Проверить память</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="drugExport">Скачать список</button>
+                        </div>
+                        <p class="res-note" id="drugNote" role="status"></p>
+                    </section>
+                    <div class="drug-right">
+                        <section class="res-card">
+                            <h2>Проверка на точке</h2>
+                            <select class="form-select form-select-sm" id="drugPoint" aria-label="Точка"></select>
+                            <div class="drug-head"><b>В сумматоре</b><span id="drugLink"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="drugTransfer" title="Перенести то, что в сумматоре, на крупку, воду или таблетку">Перенести на носитель</button><button type="button" class="btn btn-sm btn-outline-secondary" id="drugClear">Отключить всё</button></div>
+                            <div class="drug-chips" id="drugSum"></div>
+                            <div id="drugDevice"></div>
+                            <div class="drug-save"><div class="drug-result" id="drugResult"></div><button type="button" class="btn btn-success" id="drugSave">Записать</button></div>
+                        </section>
+                        <section class="res-card">
+                            <h2>Рецепт</h2>
+                            <div class="drug-chips" id="drugRecipe"></div>
+                            <div class="drug-btns">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="drugUseRecipe">Проверить рецепт</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="drugAddRecipe">Добавить из сумматора</button>
+                            </div>
+                        </section>
+                        <section class="res-card"><h2>Проверки сегодня</h2><div class="res-scroll" id="drugTests"></div></section>
+                    </div>
+                </div>
                 <div class="foll-results" id="follResults" hidden>
                     <div class="res-tools" id="resTools">
                         <b id="resUser"></b>
@@ -547,6 +579,21 @@
                 </div>
             </div>
         </div>
+
+        <dialog class="foll-dialog drug-dialog" id="drugDialog" aria-labelledby="cellTitle">
+            <h3 id="cellTitle"></h3>
+            <p class="res-note" id="cellHow">Положите вещество в чашку прибора, введите название и нажмите кнопку. Прибор снимет запись и сохранит её в свободную ячейку.</p>
+            <label>Название <input type="text" class="form-control" id="cellName" maxlength="120" autocomplete="off"></label>
+            <label>Номер ячейки <input type="number" class="form-control" id="cellNo" min="0" max="255"></label>
+            <p class="res-note" id="cellState" role="status"></p>
+            <div id="cellEraseBox" hidden><p id="cellEraseText"></p><input type="text" inputmode="numeric" class="form-control" id="cellSure" autocomplete="off" aria-label="Номер ячейки для подтверждения"></div>
+            <div class="drug-btns">
+                <button type="button" class="btn btn-sm btn-success" id="cellSave"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="cellCheck">Проверить</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="cellErase">Стереть ячейку</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="cellClose">Закрыть</button>
+            </div>
+        </dialog>
 
         <dialog class="foll-dialog" id="follDialog" aria-label="Схема точек Фолля на кисти">
             <div id="follMap"></div>
@@ -763,6 +810,7 @@
     <script src="./js/nozod.js"></script>
     <script src="./js/foll.js"></script>
     <script src="./js/foll-results.js"></script>
+    <script src="./js/foll-drugs.js"></script>
     <script src="./js/voll-meter.js"></script>
     <script src="./js/device.js"></script>
     <script src="./js/lakes.js"></script>

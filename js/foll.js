@@ -436,9 +436,11 @@
     let drops = {};   // падение стрелки из текущего замера, ещё не записанное
     const FIELD = { l: 'follValL', r: 'follValR' };
     const here = t => list[index] && list[index].p === t.p && side === t.side;
-    const target = () => (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
+    const drugs = () => section === 'drugs';
+    const target = () => drugs() ? window.FollDrugs.target() : (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
     // Поймано значение: показываем в поле
     function fill(t, value, drop) {
+        if (t.drug) return drugs() && window.FollDrugs.fill(t, value, drop);
         if (!here(t)) return false;
         $(FIELD[t.side]).value = value;
         paintInput($(FIELD[t.side]));
@@ -447,12 +449,13 @@
     }
     // Щуп убрали, включена автоматическая запись. Возвращает true или причину, почему не записано
     function commit(t, value, drop) {
+        if (t.drug) return window.FollDrugs.commit(t, value, drop);
         if (!here(t)) { drops = {}; return `${t.text}: во время замера выбрали другую точку, не записано`; }
         fill(t, value, drop);
         if (!(typeof getActiveUser === 'function' && getActiveUser())) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
         return save(true) === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
     }
-    const next = t => { if (here(t)) step(1); };
+    const next = t => { if (!t.drug && here(t)) step(1); };
 
     // ---------- Внешние вызовы ----------
     async function show() {
@@ -460,21 +463,27 @@
         readValues();
         render();
         if (section === 'results') window.FollResults.render();
+        if (section === 'drugs') window.FollDrugs.show();
         window.FollDevice?.resume();
     }
 
     // Разделы вкладки: «Замеры» и «Результаты»
     let section = 'measure';
     function setSection(name) {
+        if (section === 'drugs' && name !== 'drugs') window.FollDrugs.leave();
         section = name;
         document.querySelectorAll('#follSections [data-section]').forEach(b => {
             b.classList.toggle('active', b.dataset.section === name);
             b.setAttribute('aria-pressed', b.dataset.section === name);
         });
-        $('follPage').classList.toggle('is-results', name === 'results');
+        $('follPage').classList.toggle('is-results', name !== 'measure');
         $('follResults').hidden = name !== 'results';
+        $('follDrugs').hidden = name !== 'drugs';
+        // Панель прибора одна на оба раздела
+        const dev = $('follDevice');
+        if (name === 'drugs') $('drugDevice').append(dev); else document.querySelector('#follPage .foll-vals').before(dev);
         readValues();
-        if (name === 'results') window.FollResults.render(); else render();
+        if (name === 'results') window.FollResults.render(); else if (name === 'drugs') window.FollDrugs.show(); else render();
     }
     // Все точки одного меридиана
     function meridian(i) {
@@ -565,5 +574,5 @@
     }
 
     init();
-    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section === 'measure' };
+    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
 })();
