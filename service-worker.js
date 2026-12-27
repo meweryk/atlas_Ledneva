@@ -35,6 +35,9 @@ const STATIC_URLS = [
     './js/version.js',
     './pictures/splash-bg.webp',
     './js/programs.js',
+    './js/foll.js',
+    './js/android.js',
+    './foll.json',
     
     // Локальный Bootstrap
     './vendor/bootstrap.min.css',
@@ -108,7 +111,17 @@ async function precachePointImages() {
         const data = await resp.json();
         if (!Array.isArray(data)) return;
         
-        const urls = new Set();
+        // Рисунки вкладки «Фолль»
+        const urls = new Set([
+            './pictures/foll/handDorsal-l.webp',
+            './pictures/foll/handDorsal-r.webp',
+            './pictures/foll/handPalmar-l.webp',
+            './pictures/foll/handPalmar-r.webp',
+            './pictures/foll/footDorsal-l.webp',
+            './pictures/foll/footDorsal-r.webp',
+            './pictures/foll/footSide-l.webp',
+            './pictures/foll/footSide-r.webp'
+        ]);
         
         const collect = (obj) => {
             if (!obj) return;

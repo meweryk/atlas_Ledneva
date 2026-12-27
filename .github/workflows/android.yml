@@ -1,0 +1,107 @@
+# Сборка Android-приложения (APK) из этого же репозитория.
+#  - на каждый PR: APK как артефакт сборки (для проверки);
+#  - на каждое слияние в main: новый релиз с APK, ссылка на скачивание всегда одна:
+#    https://github.com/meweryk/atlas_Ledneva/releases/latest/download/atlas.apk
+# Подпись: секреты MW_KEYSTORE_BASE64 и MW_KEYSTORE_PASSWORD (Settings → Secrets → Actions).
+# Ключ тот же, что у MIDI Bells (псевдоним midibells). Без секретов APK собирается с временной подписью
+# только как артефакт для проверки, а релиз не выпускается: поверх него нельзя было бы поставить обновление.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Версия из js/version.js
+        run: |
+          V=$(node -e "global.self=global; require('./js/version.js'); process.stdout.write(String(self.APP_VERSION))")
+          echo "MW_VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "MW_VERSION_CODE=$((1000 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "Версия $V, сборка $((1000 + ${{ github.run_number }}))"
+
+      - name: Сайт внутрь приложения (офлайн-копии библиотек)
+        working-directory: app
+        run: |
+          npm ci
+          npm run build:www
+          npx cap sync android
+
+      # Ключ подписи — только для сборок из самого репозитория (PR из чужих форков секреты не получают).
+      # Лишние переводы строк и пробелы при вставке секрета убираются; ключ проверяется до сборки.
+      - name: Ключ подписи
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          KS: ${{ secrets.MW_KEYSTORE_BASE64 }}
+          PW_RAW: ${{ secrets.MW_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::warning::Секрет MW_KEYSTORE_BASE64 не задан: APK с временной подписью, релиз не выпускается"
+            exit 0
+          fi
+          PW=$(printf '%s' "$PW_RAW" | tr -d '\r\n')
+          echo "::add-mask::$PW"
+          printf '%s' "$KS" | tr -d '\r\n\t ' | base64 -d > "$RUNNER_TEMP/release.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PW" -alias midibells > /dev/null 2>&1; then
+            echo "::error::Ключ не открывается: проверьте, что MW_KEYSTORE_PASSWORD — содержимое MW_KEYSTORE_PASSWORD.txt, а MW_KEYSTORE_BASE64 — всё содержимое MW_KEYSTORE_BASE64.txt"
+            rm -f "$RUNNER_TEMP/release.jks"
+            exit 1
+          fi
+          echo "MW_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "MW_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          echo "Подпись: постоянный ключ из секретов (проверен)"
+
+      - name: Сборка APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease \
+            -PmwVersionCode="$MW_VERSION_CODE" -PmwVersionName="$MW_VERSION_NAME"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/atlas.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/atlas-$MW_VERSION_NAME.apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+          ls -la "$GITHUB_WORKSPACE/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-${{ env.MW_VERSION_NAME }}-${{ env.MW_VERSION_CODE }}
+          path: out/atlas.apk
+          retention-days: 30
+
+      - name: Релиз (только main)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.MW_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-v${MW_VERSION_NAME}-${MW_VERSION_CODE}"
+          gh release create "$TAG" out/atlas.apk "out/atlas-$MW_VERSION_NAME.apk" \
+            --target "$GITHUB_SHA" --latest \
+            --title "Атлас $MW_VERSION_NAME (сборка $MW_VERSION_CODE)" \
+            --notes "APK для Android 7+. Установите поверх прежней версии — записи и точки сохранятся. Постоянная ссылка: https://github.com/${{ github.repository }}/releases/latest/download/atlas.apk"

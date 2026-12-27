@@ -24,6 +24,17 @@
         './js/nozod.js',
         './js/offline.js',
         './js/programs.js',
+        './js/foll.js',
+        './js/android.js',
+        './foll.json',
+        './pictures/foll/handDorsal-l.webp',
+        './pictures/foll/handDorsal-r.webp',
+        './pictures/foll/handPalmar-l.webp',
+        './pictures/foll/handPalmar-r.webp',
+        './pictures/foll/footDorsal-l.webp',
+        './pictures/foll/footDorsal-r.webp',
+        './pictures/foll/footSide-l.webp',
+        './pictures/foll/footSide-r.webp',
         './vendor/bootstrap.min.css',
         './vendor/bootstrap.bundle.min.js',
         './vendor/bootstrap-icons.min.css',
@@ -179,7 +190,8 @@
     }
 
     window.addEventListener('load', () => {
-        if (!('serviceWorker' in navigator)) { if (chip) chip.hidden = true; return; }
+        // В Android-приложении всё уже на устройстве
+        if (!('serviceWorker' in navigator) || window.Capacitor?.isNativePlatform?.()) { if (chip) chip.hidden = true; return; }
         setChip('is-busy', 'Офлайн…', 'Проверяю, что сохранено на устройстве');
         checkStatus();
         // Первый визит: Service Worker ещё качает файлы — проверяем повторно.

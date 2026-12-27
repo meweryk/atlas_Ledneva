@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Стартовая заставка (Android 7–11): светлый фон и эмблема по центру -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/atlas_splash" />
+    <item android:width="200dp" android:height="200dp" android:gravity="center"
+        android:drawable="@drawable/splash_emblem" />
+</layer-list>
