@@ -836,7 +836,7 @@
                         }
                     }
                 }
-                sessionStorage.setItem('atlas_return', JSON.stringify({
+                if (!window.Lakes) sessionStorage.setItem('atlas_return', JSON.stringify({
                     page: 'nozod',
                     category: categoryTarget,
                     name: name,
@@ -849,7 +849,8 @@
                 name: name,
                 autoPlay: '1'
             });
-            window.location.href = 'LUXE METALLICS.html?' + params.toString();
+            if (window.Lakes) window.Lakes.open({ freqs: rawFreqs, name: name });
+            else window.location.href = 'LUXE METALLICS.html?' + params.toString();
 
         } else if (action === 'save') {
             e.preventDefault();

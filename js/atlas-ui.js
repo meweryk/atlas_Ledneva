@@ -31,7 +31,7 @@
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', 'atlasAlertTitle');
     dialog.style.cssText = [
-      'background:#fff', 'border-radius:12px', 'max-width:420px',
+      'background:#12363c', 'border:1px solid rgba(127,224,214,0.28)', 'border-radius:16px', 'max-width:420px',
       'width:100%', 'box-shadow:0 10px 30px rgba(0,0,0,0.35)',
       'overflow:hidden', 'max-height:80vh',
       'display:flex', 'flex-direction:column'
@@ -41,7 +41,7 @@
     header.id = 'atlasAlertTitle';
     header.textContent = 'Атлас';
     header.style.cssText = [
-      'padding:14px 18px', 'background:#2f6f55', 'color:#fff',
+      'padding:14px 18px', 'background:linear-gradient(180deg,#1b7f7c,#0f5a5c)', 'color:#fff',
       'font-weight:600', 'font-size:1.05rem'
     ].join(';');
     
@@ -50,7 +50,7 @@
     body.style.cssText = [
       'padding:16px 18px', 'white-space:pre-wrap',
       'font-size:0.95rem', 'line-height:1.45',
-      'overflow-y:auto', 'color:#222'
+      'overflow-y:auto', 'color:#e4f2f0'
     ].join(';');
     
     const footer = document.createElement('div');
@@ -88,8 +88,8 @@
     btn.type = 'button';
     btn.textContent = label;
     btn.style.cssText = primary ?
-      'background:#2f6f55;color:#fff;border:none;padding:8px 22px;border-radius:8px;font-size:0.95rem;cursor:pointer;margin-left:8px;' :
-      'background:#eee;color:#222;border:none;padding:8px 18px;border-radius:8px;font-size:0.95rem;cursor:pointer;';
+      'background:linear-gradient(180deg,#178a84,#0c6668);color:#fff;border:none;padding:8px 22px;border-radius:8px;font-size:0.95rem;cursor:pointer;margin-left:8px;' :
+      'background:rgba(255,255,255,0.1);color:#e4f2f0;border:none;padding:8px 18px;border-radius:8px;font-size:0.95rem;cursor:pointer;';
     return btn;
   }
   

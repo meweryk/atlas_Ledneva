@@ -1,4 +1,8 @@
 // Автозапуск из Атласа и возврат в него
+  if (window.top === window.self && !new URLSearchParams(location.search).has('freqs')) {
+      window.location.replace('./index.html#lakes');
+  }
+
   function goBackToAtlas() {
       if (window.history.length > 1 && document.referrer) {
           window.history.back();

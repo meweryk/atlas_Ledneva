@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <!-- Защита: выполняются только скрипты из файлов сайта. Код прямо в странице и onclick=… браузер не запустит. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self'; object-src 'none'; frame-src 'self'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <script src="./js/guard.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
@@ -14,7 +14,7 @@
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./pictures/icon-192.png">
     <link rel="apple-touch-icon" href="./pictures/icon-192.png">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#0b2a30">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Атлас">
@@ -67,6 +67,14 @@
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
                     <span class="timer-display" id="timerDisplay">00:00</span>
+                    <div class="timer-controls" role="group" aria-label="Секундомер">
+                        <button type="button" class="timer-btn" id="timerStartPause" title="Секундомер: старт / пауза" aria-label="Секундомер: старт">
+                            <i class="bi bi-play-fill"></i>
+                        </button>
+                        <button type="button" class="timer-btn timer-btn-reset" id="timerReset" title="Секундомер: сброс" aria-label="Секундомер: сброс">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -681,14 +689,12 @@
     </footer>
 
     <!-- Нижняя панель вкладок (смартфон) -->
-    <!-- Секундомер: две кнопки по центру над нижней панелью -->
-    <div class="timer-controls" role="group" aria-label="Секундомер">
-        <button type="button" class="timer-btn" id="timerStartPause" title="Секундомер: старт / пауза" aria-label="Секундомер: старт">
-            <i class="bi bi-play-fill"></i>
+    <!-- «Световые озёра» звучат, пока их не выключат: плеер виден на всех вкладках -->
+    <div class="lakes-mini" id="lakesMini" role="group" aria-label="Световые озёра" hidden>
+        <button type="button" class="lakes-mini-open" id="lakesMiniOpen" title="Вернуться к озёрам">
+            <span class="lakes-wave" aria-hidden="true"><i></i><i></i><i></i></span><span id="lakesMiniTitle">Световые озёра</span>
         </button>
-        <button type="button" class="timer-btn timer-btn-reset" id="timerReset" title="Секундомер: сброс" aria-label="Секундомер: сброс">
-            <i class="bi bi-arrow-counterclockwise"></i>
-        </button>
+        <button type="button" class="lakes-mini-stop" id="lakesMiniStop"><i class="bi bi-stop-fill"></i> Стоп</button>
     </div>
     <nav class="bottom-tabs" aria-label="Разделы">
         <button type="button" class="bottom-tab active" data-nav="home"><i class="bi bi-house"></i><span>Главная</span></button>
@@ -716,6 +722,7 @@
     <script src="./js/programs.js"></script>
     <script src="./js/nozod.js"></script>
     <script src="./js/foll.js"></script>
+    <script src="./js/lakes.js"></script>
     <script src="./js/offline.js"></script>
     <script src="./js/android.js"></script>
     <script src="./js/sw-register.js"></script>
