@@ -1,7 +1,7 @@
 /* ============================================================
    android.js — связь веб-версии и Android-приложения.
-   • На сайте: ссылка «Приложение для Android» (видна, когда релиз
-     с APK действительно есть) и проверка обновления офлайн-копии.
+   • На сайте: ссылка «Приложение для Android» (видна, когда APK
+     на сайте действительно есть) и проверка обновления офлайн-копии.
    • В приложении (APK, Capacitor): ссылка на веб-версию, обновление
      прямо из приложения, сохранение файлов в «Загрузки/Атлас».
    Страницы у сайта и приложения одни и те же, версия — js/version.js.
@@ -9,9 +9,8 @@
 (function () {
     'use strict';
 
-    const REPO = 'meweryk/atlas_Ledneva';
     const WEB_URL = 'https://meweryk.github.io/atlas_Ledneva/';
-    const APK_URL = `https://github.com/${REPO}/releases/latest/download/atlas.apk`;
+    const APK_URL = './dl/atlas.apk';      // APK лежит только на сайте, кладёт его туда сборка
     const CHECK_KEY = 'atlas_ledneva_update_check';
     const DAY = 24 * 60 * 60 * 1000;
 
@@ -28,9 +27,8 @@
     each('[data-only-app]', el => { el.hidden = !isApp; });
     each('[data-only-web]', el => { el.hidden = isApp; });
 
-    // HEAD, а не GET: Service Worker кеширует чужие GET-ответы навсегда
     if (!isApp && navigator.onLine) {
-        fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { method: 'HEAD' })
+        fetch('./dl/version.json', { method: 'HEAD', cache: 'no-store' })
             .then(r => { if (r.ok) each('[data-link-apk]', a => { a.hidden = false; }); })
             .catch(() => { /* нет сети — ссылку не показываем */ });
     }

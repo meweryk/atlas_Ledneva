@@ -489,6 +489,7 @@
                     <h1 class="page-title">Фолль</h1>
                     <div class="btn-group btn-group-sm" id="follModes" role="group" aria-label="Режим">
                         <button type="button" class="btn btn-outline-secondary" data-mode="kip" title="Контрольные измерительные пункты">КИП</button>
+                        <button type="button" class="btn btn-outline-secondary" data-mode="sp" title="Контрольные и суммарные точки">КИП+СП</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="meridian">Меридианы</button>
                     </div>
                     <div class="foll-meridian" id="follMeridianRow" hidden>
@@ -497,8 +498,8 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="follMerNext" aria-label="Следующий меридиан"><i class="bi bi-chevron-right"></i></button>
                     </div>
                     <div class="btn-group btn-group-sm" id="follSides" role="group" aria-label="Сторона тела">
-                        <button type="button" class="btn btn-outline-secondary" data-side="l">Левая</button>
-                        <button type="button" class="btn btn-outline-secondary" data-side="r">Правая</button>
+                        <button type="button" class="btn btn-outline-secondary" data-side="l" aria-label="Левая сторона" title="Левая сторона">Л<span class="foll-long">евая</span></button>
+                        <button type="button" class="btn btn-outline-secondary" data-side="r" aria-label="Правая сторона" title="Правая сторона">П<span class="foll-long">равая</span></button>
                     </div>
                 </div>
                 <div class="foll-grid" id="follGrid">
@@ -520,18 +521,27 @@
                         <div class="foll-card-head"><span class="foll-code" id="follCode"></span><h2 id="follName"></h2><span id="follStep" class="foll-step"></span></div>
                         <div id="follOther" class="foll-other" hidden></div>
                         <div class="foll-mer" id="follMerName"></div>
-                        <p><b class="foll-where" id="follWhere"></b> <span id="follLoc"></span></p>
+                        <p><b class="foll-where" id="follWhere"></b> <span id="follLoc"></span> <button type="button" class="foll-scheme" id="follScheme" hidden>Схема</button></p>
+                        <button type="button" class="foll-info" id="follInfo" aria-expanded="false" title="Показать описание полностью" hidden></button>
                         <div class="foll-vals">
                             <button type="button" class="btn btn-outline-secondary" id="follPrev" aria-label="Назад" title="Назад"><i class="bi bi-arrow-left"></i></button>
+                            <label class="foll-val foll-val-e"><span>Эледия</span><input type="number" inputmode="decimal" step="any" class="form-control" id="follValE" aria-label="Показание прибора Эледия"></label>
                             <label class="foll-val"><span>Л</span><input type="number" inputmode="numeric" min="0" max="100" class="form-control" id="follValL" aria-label="Показание, левая сторона"></label>
                             <label class="foll-val"><span>П</span><input type="number" inputmode="numeric" min="0" max="100" class="form-control" id="follValR" aria-label="Показание, правая сторона"></label>
-                            <button type="button" class="btn btn-success" id="follSave">Записать</button>
+                            <button type="button" class="btn btn-success" id="follSave" aria-label="Записать"><i class="bi bi-check-lg"></i><span>Записать</span></button>
                             <button type="button" class="btn btn-outline-secondary" id="follNext" aria-label="Дальше" title="Дальше"><i class="bi bi-arrow-right"></i></button>
                         </div>
                     </section>
                 </div>
             </div>
         </div>
+
+        <dialog class="foll-dialog" id="follDialog" aria-label="Схема точек Фолля на кисти">
+            <div id="follMap"></div>
+            <h3 id="follMapName"></h3>
+            <p id="follMapInfo"></p>
+            <button type="button" class="btn btn-sm btn-success" id="follMapClose">Готово</button>
+        </dialog>
 
         <div class="modal fade" id="pointModal" tabindex="-1" aria-labelledby="pointModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">

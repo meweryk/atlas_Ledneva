@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Сеть нужна только проверке обновлений (AtlasUpdatePlugin): номер версии и APK с GitHub по HTTPS.
+    <!-- Сеть нужна только проверке обновлений (AtlasUpdatePlugin): номер версии и APK с сайта Атласа по HTTPS.
          Записи, точки и история никуда не отправляются. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Установка скачанного обновления (Android спросит разрешение один раз) -->

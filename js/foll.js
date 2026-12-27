@@ -2,7 +2,11 @@
    foll.js — вкладка «Фолль»: меридианы и точки на рисунках кисти
    и стопы. Данные — foll.json, рисунки — pictures/foll/.
    • Режим «КИП» — контрольные точки по порядку меридианов.
+   • Режим «КИП+СП» — контрольные и суммарные точки.
    • Режим «Меридиан» — все точки одного меридиана.
+   • Описания точек — из раздела «Фолль - КИП и СП (ладонь)» в point.json:
+     связь по старому номеру (old: "1.3"). Записи истории, сделанные
+     в том разделе, открываются здесь же.
    • Горит только выбранная точка; её название видно на рисунке,
      в карточке и в списке. Выбирать можно и на рисунке, и в списке.
    • Показания пишутся в общую «Историю» активного пользователя.
@@ -11,6 +15,16 @@
     'use strict';
 
     const PREFIX = 'Фолль: ';
+    const LEGACY = 'Фолль - КИП и СП (ладонь)';
+    const isLegacy = name => String(name || '').trim() === LEGACY;
+    const oldNo = name => String(name || '').trim().split(/\s+/)[0];
+    // Места точек на схеме кисти pictures/fol-hand.webp
+    const MAP = {
+        '1.3': [567, 494], '2.3': [533, 515], '3.4': [415, 738], '4.3': [387, 775], '4.4': [384, 737], '4.8': [366, 422],
+        '4.9': [352, 360], '5.1': [297, 873], '5.4': [307, 750], '6.4': [273, 750], '7.4': [194, 718], '8.1': [148, 820],
+        '8.2': [153, 790], '8.3': [163, 709], '8.7': [228, 346], '9.5': [114, 578], '10.4': [66, 612]
+    };
+    const inMode = p => mode === 'meridian' || p.kip || (mode === 'sp' && p.sp);
     const SIDES = { l: 'Левая', r: 'Правая' };
     const VB = { x: -16, y: -8, w: 230, h: 370 };
 
@@ -56,9 +70,29 @@
         list = [];
         data.meridians.forEach((m, i) => {
             if (mode === 'meridian' && i !== merIndex) return;
-            m.points.forEach(p => { if (mode === 'meridian' || p.kip) list.push({ m, p }); });
+            m.points.forEach(p => { if (inMode(p)) list.push({ m, p }); });
         });
         index = Math.min(index, list.length - 1);
+    }
+
+    // Точка по имени из старого раздела («1.3 КИП …»)
+    function findOld(name) {
+        const no = oldNo(name);
+        for (const m of data.meridians) {
+            const p = m.points.find(x => x.old === no);
+            if (p) return { m, p };
+        }
+        return null;
+    }
+
+    // Развёрнутое описание: с правками пользователя, если они есть
+    function infoOf(p) {
+        if (!p.old) return '';
+        for (const src of [pathologiesData, basePathologies]) {
+            const found = (src || []).find(x => isLegacy(x.name))?.point.find(x => oldNo(x.name) === p.old);
+            if (found && found.description) return found.description;
+        }
+        return '';
     }
 
     function readValues() {
@@ -67,11 +101,16 @@
         if (!user) return;
         const today = new Date().toDateString();
         loadHistory().records.forEach(r => {
-            if (r.userId !== user.id || !String(r.pathologyName).startsWith(PREFIX)) return;
+            if (r.userId !== user.id) return;
+            const legacy = isLegacy(r.pathologyName);
+            if (!legacy && !String(r.pathologyName).startsWith(PREFIX)) return;
             if (new Date(r.timestamp).toDateString() !== today) return;
-            const old = values[r.pointName];
+            const same = legacy ? findOld(r.pointName) : null;
+            if (legacy && !same) return;
+            const key = legacy ? recName(same) : r.pointName;
+            const old = values[key];
             if (!old || old.t <= r.timestamp) {
-                values[r.pointName] = { t: r.timestamp, id: r.id, l: r.measurements?.folLeft ?? null, r: r.measurements?.folRight ?? null };
+                values[key] = { t: r.timestamp, id: r.id, e: r.measurements?.elediya ?? null, l: r.measurements?.folLeft ?? null, r: r.measurements?.folRight ?? null };
             }
         });
     }
@@ -83,7 +122,7 @@
     // Рисунки, через которые проходит меридиан выбранной точки (один или два)
     function viewsNow() {
         const m = list[index].m;
-        return Object.keys(data.views).filter(v => m.points.some(p => p.view === v && (mode === 'meridian' || p.kip)));
+        return Object.keys(data.views).filter(v => m.points.some(p => p.view === v && inMode(p)));
     }
 
     function drawPanel(slot, view) {
@@ -195,12 +234,19 @@
         $('follMerName').textContent = cur.m.name;
         $('follWhere').textContent = `${SIDES[side]} ${info.limb}, ${info.side}.`;
         $('follLoc').textContent = cur.p.loc ? cur.p.loc + '.' : 'Текстового описания места нет, смотрите рисунок.';
+        const text = infoOf(cur.p);
+        if ($('follInfo').textContent !== text) $('follInfo').setAttribute('aria-expanded', 'false');
+        $('follInfo').textContent = text;
+        $('follInfo').hidden = !text;
+        $('follScheme').hidden = !cur.p.old;
+        $('follScheme').textContent = 'Схема с описаниями';
         const other = side === 'l' ? 'r' : 'l';
         const diff = !!cur.p.nameR;
         $('follOther').hidden = !diff;
         if (diff) $('follOther').textContent = `${SIDES[other]} сторона: ${nameOf(cur, other)}`;
 
         const v = values[recName(cur)] || {};
+        $('follValE').value = v.e ?? '';
         [['follValL', 'l'], ['follValR', 'r']].forEach(([id, s]) => {
             $(id).value = v[s] ?? '';
             paintInput($(id));
@@ -233,6 +279,40 @@
         render();
     }
 
+    // ---------- Схема кисти с описаниями ----------
+    function drawMap() {
+        const cur = list[index].p;
+        const [ax, ay] = MAP[cur.old];
+        $('follMap').innerHTML = `<svg viewBox="0 0 644 940" role="img" aria-label="Схема кисти, выбрана точка ${cur.old}">` +
+            '<image href="pictures/fol-hand.webp" width="644" height="940"/>' +
+            `<circle class="foll-spot-halo" cx="${ax}" cy="${ay}" r="21"/>` +
+            Object.entries(MAP).map(([no, [x, y]]) => `<circle class="foll-spot${no === cur.old ? ' active' : ''}" cx="${x}" cy="${y}" r="${no === cur.old ? 11 : 8}"/>`).join('') + '</svg>';
+        $('follMapName').textContent = `${cur.old} · ${label(list[index])} ${nameOf(list[index], side)}`;
+        $('follMapInfo').textContent = infoOf(cur);
+    }
+
+    function pickMap(ev) {
+        const svg = ev.currentTarget.querySelector('svg');
+        const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        let best = null, dist = 60;
+        Object.entries(MAP).forEach(([no, [x, y]]) => {
+            const d = Math.hypot(x - pt.x, y - pt.y);
+            if (d < dist) { dist = d; best = no; }
+        });
+        if (!best) return;
+        const hit = findOld(best);
+        let i = list.findIndex(it => it.p === hit.p);
+        if (i < 0) {
+            // точки нет в текущем обходе: в «КИП» нет суммарных, в «Меридианах» — чужих
+            if (mode === 'meridian') merIndex = data.meridians.indexOf(hit.m); else mode = 'sp';
+            buildList();
+            i = list.findIndex(it => it.p === hit.p);
+        }
+        index = i;
+        render();
+        drawMap();
+    }
+
     // ---------- Запись показаний ----------
     function save() {
         const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
@@ -241,12 +321,13 @@
             return;
         }
         const read = id => { const t = $(id).value.trim().replace(',', '.'); return t === '' ? null : Number(t); };
-        const l = read('follValL'), r = read('follValR');
-        if (l === null && r === null) { alert('Введите показание слева или справа.'); return; }
-        if ([l, r].some(v => v !== null && !(v >= 0 && v <= 100))) { alert('Показание должно быть числом от 0 до 100.'); return; }
+        const e = read('follValE'), l = read('follValL'), r = read('follValR');
+        if (e === null && l === null && r === null) { alert('Введите показание: Эледия, Фолль слева или справа.'); return; }
+        if (e !== null && !Number.isFinite(e)) { alert('Показание Эледии должно быть числом.'); return; }
+        if ([l, r].some(v => v !== null && !(v >= 0 && v <= 100))) { alert('Показание Фолля должно быть числом от 0 до 100.'); return; }
 
         const cur = list[index];
-        const measurements = { elediya: null, folLeft: l, folRight: r, saved: true };
+        const measurements = { elediya: e, folLeft: l, folRight: r, saved: true };
         let id = values[recName(cur)]?.id;
         if (!id) {
             const rec = addRecord({
@@ -276,7 +357,8 @@
     // Открыть точку из «Истории» по имени записи («Лф3 КИП …»)
     async function open(pointName) {
         if (!(await load())) return;
-        const code = String(pointName).split(' ')[0];
+        const was = findOld(pointName);   // имя из старого раздела
+        const code = was ? label(was) : String(pointName).split(' ')[0];
         data.meridians.forEach((m, i) => m.points.forEach((p, j) => {
             if (m.code + p.n === code) { mode = 'meridian'; merIndex = i; index = j; side = 'l'; }
         }));
@@ -322,18 +404,24 @@
         $('follNext').addEventListener('click', () => step(1));
         $('follSave').addEventListener('click', save);
         $('follRetry').addEventListener('click', show);
+        $('follValE').addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+        $('follInfo').addEventListener('click', e => e.currentTarget.setAttribute('aria-expanded', e.currentTarget.getAttribute('aria-expanded') !== 'true'));
+        $('follScheme').addEventListener('click', () => { drawMap(); $('follDialog').showModal(); });
+        $('follMap').addEventListener('click', pickMap);
+        $('follMapClose').addEventListener('click', () => $('follDialog').close());
+        $('follDialog').addEventListener('click', e => { if (e.target === e.currentTarget) $('follDialog').close(); });
         ['follValL', 'follValR'].forEach(id => {
             $(id).addEventListener('input', e => paintInput(e.target));
-            $(id).addEventListener('focus', e => { const s = id === 'follValL' ? 'l' : 'r'; if (s !== side) { const t = e.target.value; side = s; const keep = [$('follValL').value, $('follValR').value]; render(); [$('follValL').value, $('follValR').value] = keep; paintInput($('follValL')); paintInput($('follValR')); e.target.value = t; } });
+            $(id).addEventListener('focus', e => { const s = id === 'follValL' ? 'l' : 'r'; if (s !== side) { const t = e.target.value; side = s; const keep = [$('follValL').value, $('follValR').value, $('follValE').value]; render(); [$('follValL').value, $('follValR').value, $('follValE').value] = keep; paintInput($('follValL')); paintInput($('follValR')); e.target.value = t; } });
             $(id).addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
         });
         document.addEventListener('keydown', e => {
-            if ($('follPage').style.display === 'none' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+            if ($('follPage').style.display === 'none' || $('follDialog').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
             if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
             if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
         });
     }
 
     init();
-    window.Foll = { show, open, PREFIX };
+    window.Foll = { show, open, isLegacy, PREFIX };
 })();

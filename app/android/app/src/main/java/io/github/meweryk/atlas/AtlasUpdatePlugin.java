@@ -16,7 +16,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -29,30 +28,28 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.net.ssl.HttpsURLConnection;
 
 /**
  * Обновление внутри приложения (window.Capacitor.Plugins.AtlasUpdate):
- * check() — узнаёт последнюю версию из релизов GitHub; download() — скачивает APK;
+ * check() — узнаёт последнюю версию на сайте Атласа; download() — скачивает APK;
  * install() — проверяет, что APK подписан тем же ключом, и открывает системную установку.
  *
- * Безопасность: только HTTPS и только хосты GitHub (каждый редирект проверяется), лимит размера,
+ * Безопасность: только HTTPS и только сайт Атласа (каждый редирект проверяется), лимит размера,
  * перед установкой сверяются имя пакета, номер версии и сертификат подписи — поддельный APK
  * установлен не будет. В сеть уходит только запрос версии и скачивание APK, без данных пользователя.
  */
 @CapacitorPlugin(name = "AtlasUpdate")
 public class AtlasUpdatePlugin extends Plugin {
-    private static final String API = "https://api.github.com/repos/meweryk/atlas_Ledneva/releases/latest";
-    private static final String ASSET = "atlas.apk";
-    private static final String[] HOSTS = {
-        "api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
-    };
+    private static final String BASE = "https://meweryk.github.io/atlas_Ledneva/dl/";
+    private static final String INFO = BASE + "version.json";
+    private static final String APK = BASE + "atlas.apk";
+    private static final String HOST = "meweryk.github.io";
     private static final long MAX_APK = 200L * 1024 * 1024;
-    private static final int MAX_JSON = 2 * 1024 * 1024;
-    private static final Pattern TAG = Pattern.compile("^apk-v([0-9][0-9A-Za-z.]*)-([0-9]{1,9})$");
+    private static final int MAX_JSON = 16 * 1024;
+    private static final Pattern NAME = Pattern.compile("^[0-9][0-9A-Za-z.]{0,19}$");
 
     private volatile boolean busy = false;
     private String apkUrl = null;
@@ -60,12 +57,10 @@ public class AtlasUpdatePlugin extends Plugin {
     private int latestCode = 0;
 
     private static boolean hostOk(URL u) {
-        if (!"https".equals(u.getProtocol())) return false;
-        for (String h : HOSTS) if (h.equalsIgnoreCase(u.getHost())) return true;
-        return false;
+        return "https".equals(u.getProtocol()) && HOST.equalsIgnoreCase(u.getHost());
     }
 
-    /** HTTPS-запрос с ручными редиректами: каждый адрес проверяется по белому списку */
+    /** HTTPS-запрос с ручными редиректами: каждый адрес проверяется */
     private static HttpURLConnection open(String url) throws IOException {
         URL u = new URL(url);
         for (int i = 0; i < 6; i++) {
@@ -75,7 +70,7 @@ public class AtlasUpdatePlugin extends Plugin {
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", "Atlas-Android");
-            c.setRequestProperty("Accept", url.startsWith("https://api.") ? "application/vnd.github+json" : "application/octet-stream");
+            c.setUseCaches(false);
             int code = c.getResponseCode();
             if (code >= 300 && code < 400) {
                 String loc = c.getHeaderField("Location");
@@ -101,7 +96,7 @@ public class AtlasUpdatePlugin extends Plugin {
     private void doCheck(PluginCall call) {
         HttpURLConnection c = null;
         try {
-            c = open(API);
+            c = open(INFO);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
                 byte[] b = new byte[8192];
@@ -112,21 +107,11 @@ public class AtlasUpdatePlugin extends Plugin {
                 }
             }
             JSONObject rel = new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8));
-            Matcher m = TAG.matcher(rel.optString("tag_name", ""));
-            if (!m.matches()) throw new IOException("Непонятный номер версии в релизе");
-            String latestName = m.group(1);
-            latestCode = Integer.parseInt(m.group(2));
-            apkUrl = null;
-            apkSize = 0;
-            JSONArray assets = rel.optJSONArray("assets");
-            for (int i = 0; assets != null && i < assets.length(); i++) {
-                JSONObject a = assets.optJSONObject(i);
-                if (a != null && ASSET.equals(a.optString("name"))) {
-                    apkUrl = a.optString("browser_download_url", null);
-                    apkSize = a.optLong("size", 0);
-                }
-            }
-            if (apkUrl == null || !hostOk(new URL(apkUrl))) throw new IOException("В релизе нет APK");
+            String latestName = rel.optString("name", "");
+            latestCode = rel.optInt("code", 0);
+            if (!NAME.matcher(latestName).matches() || latestCode <= 0) throw new IOException("Непонятный номер версии");
+            apkSize = rel.optLong("size", 0);
+            apkUrl = APK;
             JSObject r = new JSObject();
             r.put("currentName", BuildConfig.VERSION_NAME);
             r.put("currentCode", BuildConfig.VERSION_CODE);
@@ -134,8 +119,6 @@ public class AtlasUpdatePlugin extends Plugin {
             r.put("latestCode", latestCode);
             r.put("available", latestCode > BuildConfig.VERSION_CODE);
             r.put("size", apkSize);
-            r.put("published", rel.optString("published_at", ""));
-            r.put("notes", rel.optString("body", "").length() > 2000 ? rel.optString("body").substring(0, 2000) : rel.optString("body", ""));
             call.resolve(r);
         } catch (Exception e) {
             call.reject("Не удалось проверить обновления: " + e.getMessage(), "NETWORK");
