@@ -426,6 +426,31 @@
     test.addEventListener('close', halt);
     $('testCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(report); tell('Скопировано, вставьте в чат.', 'ok'); } catch (e) { tell(report); } });
 
+    // Загрузить названия из mrkinf.txt (AlfaMain, кодировка Windows-1251) или из скачанного здесь списка
+    async function importList(file) {
+        if (!file || file.size > 200000) { note('Это не список ячеек.', 'warn'); return; }
+        const buf = await file.arrayBuffer();
+        let text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1251').decode(buf); }
+        const found = new Map(), twice = [];
+        text.split(/\r?\n/).forEach(line => {
+            const m = /^(.+)\/(\d{1,3})\/[^/]*$/.exec(line.trim());
+            if (!m || m[1].startsWith('.') || !isCell(+m[2])) return;
+            const t = m[1].replace(/\s+/g, ' ').trim().slice(0, 120);
+            if (found.has(+m[2])) twice.push(+m[2]); else found.set(+m[2], t);
+        });
+        if (!found.size) { note('В файле нет строк вида «Название/номер/». Нужен mrkinf.txt.', 'warn'); return; }
+        const same = (a, b) => a.replace(/\s+/g, ' ').trim() === b;
+        const change = [...found].filter(([n, t]) => !isNamed(n) || !same(nameOf(n), t));
+        if (!change.length) { note('Все названия из файла уже есть.', 'ok'); return; }
+        const list = change.slice(0, 15).map(([n, t]) => `${n}: ${t}${isNamed(n) ? ` (сейчас «${nameOf(n)}»)` : ''}`).join('\n');
+        if (!await window.atlasConfirm(`Добавить названия ячеек: ${change.length}?\n\n${list}${change.length > 15 ? '\n…' : ''}\n\nВ прибор ничего не записывается.`)) return;
+        change.forEach(([n, t]) => { store.names[n] = t; });
+        save(); render();
+        const empty = map ? change.filter(([n]) => map[n] === '0').map(c => c[0]) : [];
+        note(`Добавлено названий: ${change.length}.` + (twice.length ? ` Повторы номеров пропущены: ${twice.join(', ')}.` : '') + (empty.length ? ` В приборе пустые: ${empty.join(', ')}.` : ''), twice.length || empty.length ? 'warn' : 'ok');
+    }
+
     // ---------- События ----------
     $('drugFind').addEventListener('input', drawList);
     $('drugList').addEventListener('click', e => {
@@ -446,9 +471,15 @@
         const r = await run('transfer', sum);
         note(r.ok ? 'Трансфер окончен. Можно убрать носитель.' : 'Не перенесено: ' + r.error, r.ok ? 'ok' : 'warn');
     });
-    $('drugRecord').addEventListener('click', () => { const n = firstFree(); if (n === null) note('Свободных ячеек нет.', 'warn'); else openCell(n, true); });
+    $('drugRecord').addEventListener('click', async () => {
+        if (!map) await scan();
+        if (!map) return;
+        const n = firstFree(); if (n === null) note('Свободных ячеек нет.', 'warn'); else openCell(n, true);
+    });
     $('drugScan').addEventListener('click', scan);
     $('drugExport').addEventListener('click', exportList);
+    $('drugImport').addEventListener('click', () => $('drugFile').click());
+    $('drugFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importList(f); });
     $('cellSave').addEventListener('click', saveCell);
     $('cellErase').addEventListener('click', eraseCell);
     $('cellCheck').addEventListener('click', async () => {
