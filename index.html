@@ -63,7 +63,7 @@
         <div class="container-fluid">
             <!-- Центр: бренд + секундомер -->
             <div class="d-flex align-items-center gap-3">
-                <a class="navbar-brand" href="#">Атлас</a>
+                <a class="navbar-brand" href="#" aria-label="Атлас"><img src="./pictures/logo-bird.webp" width="36" height="36" alt=""><span>Атлас</span></a>
                 <!-- Секундомер -->
                 <div class="timer d-flex align-items-center gap-2">
                     <span class="timer-display" id="timerDisplay">00:00</span>
@@ -110,7 +110,7 @@
     <main class="flex-grow-1 container pt-2">
         <!-- Главная страница -->
         <div id="mainPage">
-            <h1 class="page-title" id="mainPageTitle">Добро пожаловать в Атлас</h1>
+            <h1 class="visually-hidden">Атлас</h1>
             <div class="quick-search mb-2">
                 <i class="bi bi-search"></i>
                 <input type="search" class="form-control" id="mainSearchInput"
@@ -239,6 +239,15 @@
                 <li><strong>Аудиоплейлист</strong> — анализ доминирующих частот музыкальных произведений в реальном времени.</li>
             </ol>
             <p>Дополнительно доступен модуль <strong>реального звёздного неба</strong> — астрономически корректная карта текущего неба с Млечным Путём.</p>
+
+            <h4>Диагностика по Фоллю</h4>
+            <p>Метод назван по имени немецкого врача Рейнхольда Фолля. Прибор измеряет, как кожа проводит слабый ток в точках на кистях и стопах, а показание от 0 до 100 сравнивают с нормой 49–65. На вкладке «Фолль»:</p>
+            <ul>
+                <li><strong>Замеры</strong>: рисунки кисти и стопы с точками 20 меридианов. Показания можно вводить вручную или подключить прибор: к компьютеру USB-кабелем, к телефону через переходник OTG в приложении для Android.</li>
+                <li><strong>Результаты</strong>: диаграммы, сравнение двух дат, протокол и печать.</li>
+                <li><strong>Препараты и Шиммель</strong>: проверка записей из памяти прибора на точке.</li>
+            </ul>
+            <p>Это не диагноз: точность метода научно не подтверждена. <button type="button" class="help-link" data-help=""><i class="bi bi-info-circle"></i> Как измерять</button></p>
 
             <h4>Разделы и патологии</h4>
             <p>На главной патологии сгруппированы по разделам (Кр — кровеносная система, ОДых — органы дыхания, ОП — органы пищеварения, ОД — опорно-двигательный аппарат, НС — нервная система, МС — мочеполовая система, ПР — полость рта, ЗК — заболевания кожи и др.). Свои программы собраны в разделе «Мои программы». Текущий состав базы:</p>
@@ -492,11 +501,13 @@
                             <figcaption><b class="foll-panel-limb"></b><span class="foll-panel-side"></span>
                                 <button type="button" class="foll-rotate" aria-label="Повернуть рисунок"><i class="bi bi-arrow-repeat"></i></button></figcaption>
                             <div class="foll-canvas"></div>
+                            <div class="foll-zoom" role="group" aria-label="Масштаб рисунка"><button type="button" data-zoom="1" aria-label="Увеличить рисунок" title="Увеличить"><i class="bi bi-plus-lg"></i></button><button type="button" data-zoom="-1" aria-label="Уменьшить рисунок" title="Уменьшить"><i class="bi bi-dash-lg"></i></button></div>
                         </figure>
                         <figure class="foll-panel" id="follPanel2">
                             <figcaption><b class="foll-panel-limb"></b><span class="foll-panel-side"></span>
                                 <button type="button" class="foll-rotate" aria-label="Повернуть рисунок"><i class="bi bi-arrow-repeat"></i></button></figcaption>
                             <div class="foll-canvas"></div>
+                            <div class="foll-zoom" role="group" aria-label="Масштаб рисунка"><button type="button" data-zoom="1" aria-label="Увеличить рисунок" title="Увеличить"><i class="bi bi-plus-lg"></i></button><button type="button" data-zoom="-1" aria-label="Уменьшить рисунок" title="Уменьшить"><i class="bi bi-dash-lg"></i></button></div>
                         </figure>
                     </div>
                     <div class="foll-list" id="follList"></div>

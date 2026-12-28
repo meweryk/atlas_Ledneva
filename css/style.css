@@ -1666,3 +1666,34 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
     .help-btn { width: 32px; height: 32px; min-height: 0; }
 }
 #printSheet .is-ok { color: #0a7a45; } #printSheet .is-warn { color: #b34700; }
+
+/* Шапка: логотип и название слева, секундомер правее */
+.navbar-brand { display: inline-flex; align-items: center; gap: 8px; margin-right: 0; padding: 0; line-height: 1; }
+.navbar-brand img { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.navbar .container-fluid > :first-child { min-width: 0; }
+.timer { margin-left: 28px; }
+.about-card .help-link { padding: 0; font-size: inherit; text-decoration: underline; }
+@media (max-width: 991.98px) {
+    .navbar .container-fluid { gap: 10px; }
+    .navbar .container-fluid > :first-child { flex: 1 1 auto; gap: 8px !important; }
+    .navbar-brand { display: inline-flex; font-size: 1.25rem; }
+    .navbar-brand img { width: 34px; height: 34px; }
+    .timer { margin-left: auto; }
+    .navbar .status-bar { flex: none; margin-left: 0 !important; }
+    body.foll-open .timer { flex: 1 1 auto; justify-content: flex-end; }
+    body.foll-open .timer-controls { margin: 0; }
+}
+@media (max-width: 479.98px) {
+    /* мало места: рядом с кнопками секундомера остаётся логотип, у значка офлайна прячем подпись */
+    body.foll-open .navbar-brand span, body.foll-open #installBtn, body.foll-open .status-text,
+    .status-bar:has(#installBtn:not(.d-none)) .status-text { display: none; }
+}
+
+/* Фолль: увеличение рисунка */
+.foll-panel { position: relative; }
+.foll-panel.is-zoomed .foll-canvas { touch-action: none; cursor: grab; }
+.foll-panel.is-zoomed .foll-canvas:active { cursor: grabbing; }
+.foll-zoom { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; }
+.foll-zoom button { width: 36px; height: 36px; padding: 0; border: 1px solid #4b628a; border-radius: 8px; background: rgba(28, 48, 80, .85); color: #ffe68a; font-size: 1.1rem; line-height: 1; touch-action: manipulation; }
+.foll-zoom button:hover { background: #29446e; }
+.foll-zoom button:disabled { opacity: .4; }
