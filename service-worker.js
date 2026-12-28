@@ -34,6 +34,7 @@ const STATIC_URLS = [
     './js/offline.js',
     './js/version.js',
     './pictures/splash-bg.webp',
+    './pictures/logo-bird.webp',
     './js/programs.js',
     './js/foll.js',
     './js/foll-body.js',

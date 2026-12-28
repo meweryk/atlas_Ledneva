@@ -647,7 +647,6 @@ function showPage(page) {
     }
 
     if (page === 'main') {
-        updateMainPageGreeting();
         mainPage.style.display = 'block';
         currentPage = 'main';
     } else if (page === 'search') {
@@ -2388,7 +2387,6 @@ function renderHistoryPage() {
             if (!userId) return;
 
             setActiveUser(userId);
-            updateMainPageGreeting();
             updateActiveUserDisplay();
             showUserRecords(userId);
 
@@ -2607,17 +2605,6 @@ function showUserRecords(userId) {
     }
 }
 
-function updateMainPageGreeting() {
-    const titleEl = document.getElementById('mainPageTitle');
-    if (!titleEl) return;
-    const activeUser = getActiveUser();
-    if (activeUser) {
-        titleEl.textContent = `Добро пожаловать в Атлас, ${activeUser.name}`;
-    } else {
-        titleEl.textContent = 'Добро пожаловать в Атлас';
-    }
-}
-
 function updateActiveUserDisplay() {
     const activeUser = getActiveUser();
     document.querySelectorAll('#usersAccordion .accordion-button').forEach(btn => {
@@ -2647,7 +2634,6 @@ document.getElementById('addUserNameBtn')?.addEventListener('click', () => {
         const newUser = addUser(name.trim());
         if (newUser) {
             renderHistoryPage();
-            updateMainPageGreeting();
             showUserRecords(newUser.id);
             document.getElementById('selectedUserName').textContent = `Записи пользователя: ${newUser.name}`;
             alert(`Здравствуй, ${newUser.name}! Все последующие записи в истории принадлежат тебе.`);
