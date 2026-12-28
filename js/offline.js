@@ -28,6 +28,8 @@
         './js/foll-body.js',
         './js/foll-results.js',
         './js/foll-drugs.js',
+        './js/foll-vrt.js',
+        './js/foll-help.js',
         './foll-cells.json',
         './js/voll-meter.js',
         './js/device.js',

@@ -103,6 +103,7 @@
     function sync() {
         clearTimeout(timer);
         timer = setTimeout(async () => {
+            if ($('follDrugs').hidden) return;   // открыт другой раздел, ячейками управляет он
             if (busy) { sync(); return; }
             const want = sum.join(',');
             if (!D()?.online() || want === sent) { paint(); return; }
@@ -339,16 +340,18 @@
     // Разница считается настоящей, если она больше единицы и заметно больше разброса
     const real = (d, se) => Math.abs(d) > 1 && Math.abs(d) > 2.3 * se;
     const conclude = (d, se) => real(d, se) ? `показание ${d > 0 ? 'выше' : 'ниже'} на ${f1(Math.abs(d))}, это больше разброса` : `разницы не видно (${d > 0 ? '+' : ''}${f1(d)}, разброс ±${f1(2 * se)})`;
-    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on || !sum.length; }); ['testSens', 'testAll', 'testProbe'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
-    const names = () => sum.map(nameOf).join(' + ');
-    function openTest() {
+    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on || !picked.length; }); ['testSens', 'testAll', 'testProbe'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
+    let picked = [];   // что проверяем: сумматор «Препаратов» или маркеры «Шиммеля»
+    const names = () => picked.map(nameOf).join(' + ');
+    function openTest(cells) {
         if (!D()?.online() || !D().calibrated()) { note('Подключите прибор и сделайте калибровку.', 'warn'); return; }
+        picked = cells.slice();
         report = ''; $('testOut').innerHTML = ''; $('testWhat').textContent = names() || 'ничего не выбрано, доступен только перебор';
         tell(''); buttons(false); test.showModal();
     }
     const connect = async c => { const r = await run(c.length ? 'connect' : 'clear', c); sent = '?'; if (!r.ok) throw new Error(r.error); };
     async function auto() {
-        const states = [['ничего', []], ['выбранное', sum.slice()], ['ячейка 241', [241]]], N = 8, got = states.map(() => []);
+        const states = [['ничего', []], ['выбранное', picked], ['ячейка 241', [241]]], N = 8, got = states.map(() => []);
         stop = false; report = ''; buttons(true);
         try {
             for (let k = 0; k < N; k++) for (const i of shuffle([0, 1, 2])) {
@@ -379,7 +382,7 @@
     }
     async function blindNext() {
         const k = blind.got.length;
-        try { await connect(blind.plan[k] ? sum.slice() : []); } catch (e) { blind = null; tell(e.message, 'warn'); buttons(false); sync(); return; }
+        try { await connect(blind.plan[k] ? picked : []); } catch (e) { blind = null; tell(e.message, 'warn'); buttons(false); sync(); return; }
         tell(`Касание ${k + 1} из ${BLIND}: измерьте одну и ту же точку с одинаковым нажимом.`, 'ok');
     }
     function blindGot(t, value) {
@@ -474,7 +477,7 @@
         tell('Готово. Скопируйте результат для чата.', 'ok');
     }
     function halt() { stop = true; if (blind) { blind = null; tell('Остановлено.'); buttons(false); sync(); } }
-    $('drugTest').addEventListener('click', openTest);
+    $('drugTest').addEventListener('click', () => openTest(sum));
     $('testAuto').addEventListener('click', auto);
     $('testBlind').addEventListener('click', blindStart);
     $('testSens').addEventListener('click', () => sweep('sens'));
@@ -482,7 +485,7 @@
     $('testProbe').addEventListener('click', probe);
     $('testStop').addEventListener('click', halt);
     $('testClose').addEventListener('click', () => test.close());
-    test.addEventListener('close', halt);
+    test.addEventListener('close', () => { halt(); if ($('follDrugs').hidden) window.FollVrt.resync(); });
     $('testCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(report); tell('Скопировано, вставьте в чат.', 'ok'); } catch (e) { tell(report); } });
 
     // Загрузить названия из mrkinf.txt (AlfaMain, кодировка Windows-1251) или из скачанного здесь списка
@@ -549,7 +552,9 @@
     $('cellClose').addEventListener('click', () => dlg.close());
 
     window.FollDrugs = {
-        target, fill, commit, why,
+        target, fill, commit, why, run, all, nameOf, openTest,
+        busy: () => busy,
+        async ready() { load(); return loadCells(); },
         async show() {
             load();
             if (!(await loadCells())) { note('Не удалось загрузить список ячеек. Проверьте интернет.', 'warn'); return; }
@@ -558,7 +563,7 @@
         // Уходим из раздела: препараты отключаем, иначе они исказили бы обычный замер
         blind: () => !!blind,
         leave() { clearTimeout(timer); if (sent && D()?.online()) D().cmd('clear', []); sent = ''; last = null; },
-        state(on) { sent = on ? '' : '?'; if (!$('follDrugs').hidden) { paint(); if (on) sync(); } },
+        state(on) { sent = on ? '' : '?'; if (!$('follDrugs').hidden) { paint(); if (on) sync(); } window.FollVrt?.state(on); },
         table(day) {
             if (!store) load();
             const list = testsOf(day);
