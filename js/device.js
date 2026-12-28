@@ -1,15 +1,21 @@
 /* ============================================================
-   device.js — прибор Фолля на вкладке «Фолль» (только компьютер).
-   Показания даёт программа Pribor_Foll.exe, запущенная на этом же
-   компьютере (127.0.0.1:47201). Атлас их только читает.
+   device.js — прибор Фолля на вкладке «Фолль».
+   • Компьютер: показания даёт программа Pribor_Foll.exe, запущенная
+     на этом же компьютере (127.0.0.1:47201).
+   • Приложение Android: прибор подключён к телефону кабелем через
+     переходник OTG, его читает VollUsbPlugin.java.
    Замер привязан к точке и стороне, выбранным в момент касания.
    ============================================================ */
 (function () {
     'use strict';
     const $ = id => document.getElementById(id);
     const box = $('follDevice');
-    // На телефоне такой программы нет: прибор там подключается иначе
-    if (!box || !window.EventSource || window.Capacitor?.isNativePlatform?.() || /Android|iPhone|iPad/i.test(navigator.userAgent)) return;
+    const cap = window.Capacitor, native = !!cap?.isNativePlatform?.();
+    const usb = native ? cap.Plugins?.VollUsb : null;
+    // В браузере телефона прибора нет: только в приложении
+    if (!box || (native ? !usb : !window.EventSource || /Android|iPhone|iPad/i.test(navigator.userAgent))) return;
+    // Клавиши «пробел» на телефоне нет: вместо неё кнопка
+    if (native) $('devHold').hidden = false;
     box.hidden = false;
 
     const URL_ = 'http://127.0.0.1:47201/stream';
@@ -77,7 +83,7 @@
         $('devConnect').textContent = es ? 'Отключить' : 'Подключить прибор';
         $('devDot').classList.toggle('is-ok', online);
         $('devLive').hidden = !es;
-        $('devCal').disabled = !online;
+        $('devCal').disabled = $('devHold').disabled = !online;
     }
     function ready() {
         if (M.K) say('Готов. Коснитесь точки щупом.');
@@ -90,19 +96,40 @@
         }
         return '';
     }
+    function onRaw(v) {
+        if (grab) { grab.push(v); return; }
+        if (visible() && !$('follDialog').open) M.push(v, performance.now());
+        else if (M.touch) { M.touch = null; target = null; }   // ушли со вкладки — замер отменён
+    }
+    function onState(on, why) {
+        online = on; target = null; M.touch = null; paint(); window.FollDrugs?.state(online);
+        if (online) ready(); else { show(null); say(why, 'warn'); }
+    }
+    const WHY = {
+        none: 'Прибор не найден. Подключите его к телефону через переходник OTG.',
+        denied: 'Нет разрешения на прибор. Нажмите «Отключить», затем «Подключить прибор» и разрешите доступ.',
+        ask: 'Телефон спрашивает разрешение на прибор. Разрешите.',
+        host: 'Этот телефон не умеет подключать USB-устройства (нет режима OTG).',
+        open: 'Прибор виден, но не отвечает. Отсоедините кабель и подключите снова.'
+    };
+    let usbReady = null;
+    function connectUsb() {
+        es = { close() { usb.stop().catch(() => {}); } };
+        say('Ищу прибор…');
+        usbReady = usbReady || Promise.all([
+            usb.addListener('raw', e => { if (es && online) onRaw(e.v); }),
+            usb.addListener('state', e => { if (es) onState(!!e.on, WHY[e.why] || WHY.none); })
+        ]);
+        usbReady.then(() => es && usb.start()).catch(e => say('Ошибка USB: ' + (e?.message || e), 'warn'));
+        paint();
+    }
     function connect() {
         if (es) return;
+        if (usb) { connectUsb(); return; }
         es = new EventSource(URL_);
         say('Соединяюсь… Если браузер спросит про доступ к приложениям на устройстве, разрешите.');
-        es.onmessage = e => {
-            if (grab) { grab.push(+e.data); return; }
-            if (visible() && !$('follDialog').open) M.push(+e.data, performance.now());
-            else if (M.touch) { M.touch = null; target = null; }   // ушли со вкладки — замер отменён
-        };
-        es.addEventListener('state', e => {
-            online = e.data === 'on'; target = null; M.touch = null; paint(); window.FollDrugs?.state(online);
-            if (online) ready(); else { show(null); say('Прибор не найден. Проверьте кабель и закройте AlfaMain и AlfaVRT.', 'warn'); }
-        });
+        es.onmessage = e => onRaw(+e.data);
+        es.addEventListener('state', e => onState(e.data === 'on', 'Прибор не найден. Проверьте кабель и закройте AlfaMain и AlfaVRT.'));
         es.onerror = () => {
             if (online) window.FollDrugs?.state(false);
             online = false; target = null; M.touch = null; paint(); show(null);
@@ -119,6 +146,7 @@
     }
     function disconnect() {
         clearTimeout(timer);
+        if (online) window.FollDrugs?.state(false);
         if (es) es.close();
         es = null; online = false; target = null; M.touch = null; show(null); say(''); paint();
     }
@@ -129,6 +157,7 @@
     $('devCal').addEventListener('click', () => {
         if (M.calibrate()) { put('k', JSON.stringify([today(), M.K])); } else say('Нет сигнала. Замкните электроды плотнее и нажмите ещё раз.', 'warn');
     });
+    $('devHold').addEventListener('click', () => { if (M.touch) M.manual(performance.now()); else say('Сначала коснитесь точки щупом.', 'warn'); });
     $('devNext').checked = get('auto') === '1';
     $('devNext').addEventListener('change', e => put('auto', e.target.checked ? '1' : '0'));
     // Пробел во время касания фиксирует значение, как в AlfaMain
@@ -158,6 +187,9 @@
     async function cmd(op, cells) {
         if (!online) return { ok: false, error: 'прибор не подключён' };
         M.touch = null; target = null;
+        if (usb) {
+            try { return JSON.parse((await usb.cmd({ op, cells: cells.join(',') })).json); } catch (e) { return { ok: false, error: e?.message || 'команда не выполнена' }; }
+        }
         try {
             const r = await fetch('http://127.0.0.1:47201/cmd?op=' + op + '&cells=' + cells.join(','), { method: 'POST', headers: { 'X-Voll': '1' } });
             if (r.ok) return await r.json();

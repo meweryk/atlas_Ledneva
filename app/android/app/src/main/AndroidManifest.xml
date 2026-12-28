@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Прибор Фолля по кабелю OTG; на телефонах без OTG приложение работает как обычно -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <!-- allowBackup=false: записи пациентов не попадают в облачные и ADB-копии;
          переносите их файлом: Главная → Данные → «Сохранить все данные в файл». -->
@@ -40,6 +42,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Подключили прибор: Android предложит открыть Атлас и сам даст ему доступ к прибору -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/voll_device" />
         </activity>
 
         <provider

@@ -1425,6 +1425,36 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
 .zone-sign { fill: #fff; font: 700 18px system-ui, sans-serif; text-anchor: middle; }
 .foll-card[data-only="l"] .foll-val:has(#follValR), .foll-card[data-only="r"] .foll-val:has(#follValL) { display: none; }
 
+#devHold { flex: none; min-height: 40px; }
+
+/* Фолль: фигура человека (SPED) */
+.foll-body { display: block; user-select: none; -webkit-user-select: none; }
+.body-zone { fill: #2a4668; stroke: #dbe8f7; stroke-width: 1.4; stroke-linejoin: round; cursor: pointer; }
+.body-zone:hover { filter: brightness(1.15); }
+.body-zone:focus { outline: none; }
+.body-zone:focus-visible { stroke-width: 3; }
+.body-pick { fill: none; stroke: #ffd84a; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
+.body-num { fill: #fff; stroke: #0b1729; stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; font: 700 13px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
+.body-num.is-drop { font-size: 10px; }
+.res-sped { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; }
+.res-sped figure { margin: 0; text-align: center; font-size: 0.82rem; }
+.res-sped .foll-body { height: 260px; width: auto; }
+@media (max-width: 767.98px) {
+    /* прибор подключён: место отдаём рисунку, подробности точки открываются без прибора */
+    .foll-device { padding: 6px 8px; }
+    .foll-device.is-on .dev-tools { gap: 4px 6px; }
+    .foll-device.is-on .dev-tools .btn { padding: 2px 7px; min-height: 32px; }
+    .foll-device.is-on .dev-long { display: none; }
+    #follPage .foll-card:has(.foll-device.is-on) :is(.foll-info, .foll-read) { display: none; }
+    .foll-card:has(.foll-device.is-on) > p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .is-sped .foll-panel, .is-sped.is-point .foll-figure { display: none; }
+    .is-sped.is-point .foll-panel.is-current { display: flex; }
+}
+@media (max-width: 379.98px) { .foll-bar .btn-group .btn { padding: 6px 5px; font-size: 0.8rem; } #follSides .btn { min-width: 32px; } #follPage .foll-device.is-on .dev-tools :is(.btn, label) { font-size: 0.75rem; } #follPage .foll-device.is-on .dev-tools .btn { padding: 2px 6px; } }
+#printSheet .res-sped .foll-body { height: 62mm; }
+#printSheet .body-zone { fill: #fff; stroke: #333; }
+#printSheet .foll-note { fill: #333; }
+
 /* Фолль: результаты */
 #follPage.is-results #follModes, #follPage.is-results #follMeridianRow, #follPage.is-results #follSides, #follPage.is-results #follGrid { display: none; }
 .foll-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }

@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(AtlasFilesPlugin.class);
         registerPlugin(AtlasUpdatePlugin.class);
+        registerPlugin(VollUsbPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
