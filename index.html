@@ -586,11 +586,14 @@
             <p class="res-note">Проверяем: <b id="testWhat"></b></p>
             <p><b>Без рук, 40 секунд.</b> Закрепите оба электрода на чём-то неподвижном: резистор 47–100 кОм, влажная губка или лимон. Программа сама включает и отключает ячейку. Видно, меняет ли показание сам прибор.</p>
             <p><b>Вслепую, 12 касаний.</b> Меряйте одну точку как обычно. Что подключено в этот момент, программа не показывает.</p>
+            <p><b>Перебор на точке.</b> Держите щуп на одной точке, программа сама меняет нозоды по 5 секунд в случайном порядке и показывает множитель каждого. 7 нозодов «Повышение чувствительности» — около 3 минут, по 2 из каждого раздела — около 5.</p>
             <p id="testState" role="status"></p>
             <div class="res-scroll" id="testOut"></div>
             <div class="drug-btns">
                 <button type="button" class="btn btn-sm btn-success" id="testAuto">Без рук</button>
                 <button type="button" class="btn btn-sm btn-success" id="testBlind">Вслепую</button>
+                <button type="button" class="btn btn-sm btn-success" id="testSens">Перебор: чувствительность</button>
+                <button type="button" class="btn btn-sm btn-success" id="testAll">Перебор: все разделы</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testStop" hidden>Остановить</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testCopy" hidden>Скопировать для чата</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testClose">Закрыть</button>

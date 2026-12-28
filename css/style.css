@@ -1531,3 +1531,6 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
 .drug-dialog [hidden], .drug-btns [hidden], .drug-head [hidden] { display: none; }
 .foll-drugs[hidden] { display: none; }
 @media (max-width: 899.98px) { .foll-drugs { display: block; overflow-y: auto; } .foll-drugs[hidden] { display: none; } .drug-list { height: 300px; flex: none; } .drug-right { margin-top: 10px; overflow: visible; } }
+#testDialog .res-scroll { max-height: 38vh; overflow: auto; }
+#testDialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
+#testDialog { width: min(600px, calc(100vw - 24px)); }
