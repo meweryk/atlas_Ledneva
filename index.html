@@ -534,6 +534,7 @@
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="drugExport">Скачать список</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="drugImport" title="Файл mrkinf.txt из папки AlfaMain">Загрузить названия</button>
                             <input type="file" id="drugFile" accept=".txt,text/plain" hidden>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="drugWipe">Стереть свои записи</button>
                         </div>
                         <p class="res-note" id="drugNote" role="status"></p>
                     </section>
@@ -600,6 +601,19 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testStop" hidden>Остановить</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testCopy" hidden>Скопировать для чата</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="testClose">Закрыть</button>
+            </div>
+        </dialog>
+
+        <dialog class="foll-dialog drug-dialog" id="wipeDialog" aria-labelledby="wipeTitle">
+            <h3 id="wipeTitle">Стереть свои записи</h3>
+            <p class="res-note">Отметьте ячейки. Они сотрутся из прибора навсегда, копию записи сделать нельзя. Заводские записи здесь не показаны.</p>
+            <div class="wipe-list" id="wipeList"></div>
+            <label class="mt-2">Сколько ячеек стереть (для подтверждения) <input type="text" inputmode="numeric" class="form-control" id="wipeWord" autocomplete="off"></label>
+            <p class="res-note" id="wipeState" role="status"></p>
+            <div class="drug-btns">
+                <button type="button" class="btn btn-sm btn-outline-danger" id="wipeGo">Стереть отмеченные</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="wipeAll">Отметить все</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="wipeClose">Закрыть</button>
             </div>
         </dialog>
 
