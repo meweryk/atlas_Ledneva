@@ -146,13 +146,14 @@
     }
     // Среднее показание за отрезок времени, без захвата и падения (проверка влияния)
     let grab = null;
-    async function sample(ms) {
+    const toScale = c => window.VollMeter.fix(Math.min(99, c / M.K * 99));
+    async function samples(ms) {
         M.touch = null; target = null; grab = [];
         await new Promise(r => setTimeout(r, ms));
         const a = grab; grab = null;
-        if (a.length < 5) return null;
-        return window.VollMeter.fix(Math.min(99, window.VollMeter.mean(a.map(raw => 100000 / raw)) / M.K * 99));
+        return a.length < 5 ? null : a.map(raw => toScale(100000 / raw));
     }
+    async function sample(ms) { const a = await samples(ms); return a && window.VollMeter.mean(a); }
     // Команды ячейкам памяти (раздел «Препараты»)
     async function cmd(op, cells) {
         if (!online) return { ok: false, error: 'прибор не подключён' };
@@ -163,6 +164,6 @@
         } catch (e) { /* ниже */ }
         return { ok: false, error: 'программа прибора не выполнила команду. Нужна Pribor_Foll.exe версии 1.9 или новее' };
     }
-    window.FollDevice = { cmd, sample, calibrated: () => !!M.K, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
+    window.FollDevice = { cmd, sample, samples, calibrated: () => !!M.K, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
     paint();
 })();

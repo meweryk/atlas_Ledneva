@@ -295,12 +295,11 @@
     // Разница считается настоящей, если она больше единицы и заметно больше разброса
     const real = (d, se) => Math.abs(d) > 1 && Math.abs(d) > 2.3 * se;
     const conclude = (d, se) => real(d, se) ? `показание ${d > 0 ? 'выше' : 'ниже'} на ${f1(Math.abs(d))}, это больше разброса` : `разницы не видно (${d > 0 ? '+' : ''}${f1(d)}, разброс ±${f1(2 * se)})`;
-    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
+    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on || !sum.length; }); ['testSens', 'testAll'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
     const names = () => sum.map(nameOf).join(' + ');
     function openTest() {
-        if (!sum.length) { note('Сначала выберите препарат в списке.', 'warn'); return; }
         if (!D()?.online() || !D().calibrated()) { note('Подключите прибор и сделайте калибровку.', 'warn'); return; }
-        report = ''; $('testOut').innerHTML = ''; $('testWhat').textContent = names();
+        report = ''; $('testOut').innerHTML = ''; $('testWhat').textContent = names() || 'ничего не выбрано, доступен только перебор';
         tell(''); buttons(false); test.showModal();
     }
     const connect = async c => { const r = await run(c.length ? 'connect' : 'clear', c); sent = '?'; if (!r.ok) throw new Error(r.error); };
@@ -349,10 +348,79 @@
         buttons(false); sync();
         return true;
     }
+    // Перебор на одной точке: щуп стоит, программа сама меняет ячейки в случайном порядке.
+    // До и после каждой пробы ячейки отключены: так вычитается медленный уход показания.
+    // Среди проб есть пустышки, по ним виден обычный разброс.
+    const pause = ms => new Promise(r => setTimeout(r, ms));
+    async function sweep(kind) {
+        const cells = kind === 'sens' ? groups[0].cells.map(c => c[0]).filter(isNamed)
+            : groups.flatMap(g => shuffle(g.cells.map(c => c[0]).filter(isNamed)).slice(0, 2)).sort((a, b) => a - b);
+        const reps = kind === 'sens' ? 2 : 1, plan = [];
+        for (let r = 0; r < reps; r++) plan.push(...cells);
+        for (let i = 0; i < 5; i++) plan.push(-1);
+        shuffle(plan);
+        const got = new Map([[-1, []], ...cells.map(n => [n, []])]), bases = [];
+        const title = kind === 'sens' ? 'перебор «' + groups[0].name + '»' : 'перебор по разделам';
+        stop = false; report = ''; $('testOut').innerHTML = ''; buttons(true);
+        tell('Готовлю перебор…');
+        const check = () => { if (stop) throw new Error('Остановлено.'); };
+        // Среднее за отрезок; null — щуп сняли
+        const hold = async ms => {
+            const a = await D().samples(ms); check();
+            if (!a) throw new Error('Прибор перестал отвечать.');
+            return Math.min(...a) < 10 ? null : mean(a);
+        };
+        const contact = async text => {
+            for (let i = 0; i < 300; i++) {
+                const a = await D().samples(400); check();
+                if (!a) throw new Error('Прибор перестал отвечать.');
+                if (Math.min(...a) > 10 && Math.max(...a) - Math.min(...a) < 10) return;
+                tell(text, 'warn');
+            }
+            throw new Error('Нет контакта две минуты, проверка остановлена.');
+        };
+        const part = async (c, ms) => { await connect(c); await pause(300); check(); return hold(ms); };
+        try {
+            let base = null;
+            for (let k = 0; k < plan.length;) {
+                if (base === null) {
+                    await contact('Поставьте щуп на точку и держите с ровным нажимом. Можно снимать, чтобы отдохнуть: проба повторится.');
+                    await pause(1500);
+                    base = await part([], 2000);
+                    if (base === null) continue;
+                }
+                tell(`Проба ${k + 1} из ${plan.length}. Держите ровно.`, 'ok');
+                const x = await part(plan[k] < 0 ? [] : [plan[k]], 5000);
+                const after = x === null ? null : await part([], 2000);
+                if (after === null) { base = null; continue; }
+                const b = (base + after) / 2;
+                got.get(plan[k]).push(x / b); bases.push(b);
+                base = after; k++;
+            }
+            sweepShow(title, got, cells, reps, mean(bases));
+        } catch (e) { tell(e.message, 'warn'); }
+        buttons(false); sync();
+    }
+    function sweepShow(title, got, cells, reps, level) {
+        const f2 = x => x.toFixed(2).replace('.', ',');
+        // разброс: по пустышкам и по повторам одного нозода, но не меньше 1,5%
+        const zero = got.get(-1), dev = zero.map(r => (r - 1) ** 2);
+        if (reps > 1) cells.forEach(n => { const a = got.get(n), m = mean(a); dev.push(a.reduce((s, r) => s + (r - m) ** 2, 0) / (a.length - 1)); });
+        const s = Math.max(.015, Math.sqrt(mean(dev))), lim = 3 * s / Math.sqrt(reps);
+        const rows = cells.map(n => { const m = mean(got.get(n)); return { n, m, all: got.get(n), out: Math.abs(m - 1) > lim }; });
+        const hit = rows.filter(r => r.out).length;
+        $('testOut').innerHTML = '<table class="res-table"><thead><tr><th>Подключено</th><th>Множитель</th><th>Вместо 80</th></tr></thead><tbody>' +
+            [{ n: -1, m: mean(zero), out: false }, ...rows].map(r => `<tr><td style="white-space:normal">${r.n < 0 ? 'Пустышка' : esc(r.n + '. ' + nameOf(r.n))}</td><td class="${r.out ? 'is-warn' : ''}">× ${f2(r.m)}</td><td>${Math.min(99, Math.round(80 * r.m))}</td></tr>`).join('') + '</tbody></table>';
+        report = [`Проверка влияния: ${title}, показание точки ${level.toFixed(1)}`, `пустышка: ${zero.map(r => r.toFixed(3)).join(' ')}`,
+            ...rows.map(r => `${r.n}. ${nameOf(r.n)}: ${r.all.map(x => x.toFixed(3)).join(' ')} | x${r.m.toFixed(2)}${r.out ? ' | больше разброса' : ''}`), `граница разброса: ±${(lim * 100).toFixed(1)}%, вышли за неё: ${hit} из ${rows.length}`].join('\n');
+        tell(`Готово. Обычный разброс ±${Math.round(lim * 100)}%, за него вышли ${hit} из ${rows.length}.`, 'ok');
+    }
     function halt() { stop = true; if (blind) { blind = null; tell('Остановлено.'); buttons(false); sync(); } }
     $('drugTest').addEventListener('click', openTest);
     $('testAuto').addEventListener('click', auto);
     $('testBlind').addEventListener('click', blindStart);
+    $('testSens').addEventListener('click', () => sweep('sens'));
+    $('testAll').addEventListener('click', () => sweep('all'));
     $('testStop').addEventListener('click', halt);
     $('testClose').addEventListener('click', () => test.close());
     test.addEventListener('close', halt);
