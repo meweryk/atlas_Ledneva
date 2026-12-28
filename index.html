@@ -469,6 +469,7 @@
                         <button type="button" class="btn btn-outline-secondary" data-mode="sp" title="Контрольные и суммарные точки">КИП+СП</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="meridian">Меридианы</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="zone" title="Рука–рука, нога–нога, левая и правая сторона">Зоны</button>
+                        <button type="button" class="btn btn-outline-secondary" data-mode="sped" title="Фигура человека по точкам лимфатического меридиана">SPED</button>
                     </div>
                     <div class="foll-meridian" id="follMeridianRow" hidden>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="follMerPrev" aria-label="Предыдущий меридиан"><i class="bi bi-chevron-left"></i></button>
@@ -484,6 +485,7 @@
                     <div class="foll-stage">
                         <div class="foll-zone" id="follZone" hidden></div>
                         <div class="btn-group btn-group-sm" id="follViews" role="group" aria-label="Рисунок" hidden></div>
+                        <div class="foll-zone foll-figure" id="follFigure" hidden></div>
                         <figure class="foll-panel" id="follPanel1">
                             <figcaption><b class="foll-panel-limb"></b><span class="foll-panel-side"></span>
                                 <button type="button" class="foll-rotate" aria-label="Повернуть рисунок"><i class="bi bi-arrow-repeat"></i></button></figcaption>
@@ -507,11 +509,12 @@
                             <div class="dev-live" id="devLive" hidden>
                                 <span class="dev-dot" id="devDot"></span><b class="dev-val" id="devVal">–</b>
                                 <div class="dev-main"><div class="dev-bar"><i id="devFill"></i></div><div class="dev-state" id="devState" role="status"></div></div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="devHold" title="Записать показание, пока щуп на точке. На клавиатуре: пробел" hidden>Взять</button>
                             </div>
                             <div class="dev-tools">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="devConnect">Подключить прибор</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="devCal" title="Замкните электроды и нажмите">Калибровка</button>
-                                <label title="Без галочки значение остаётся в поле, пока вы не нажмёте «Записать»"><input type="checkbox" id="devNext"> записывать сразу и идти дальше</label>
+                                <label title="Без галочки значение остаётся в поле, пока вы не нажмёте «Записать»"><input type="checkbox" id="devNext"> записывать сразу<span class="dev-long"> и идти дальше</span></label>
                             </div>
                         </div>
                         <div class="foll-vals">
@@ -573,6 +576,7 @@
                             <section class="res-card"><h2>КИП на руках</h2><div id="resHands"></div></section>
                             <section class="res-card"><h2>КИП на ногах</h2><div id="resFeet"></div></section>
                             <div class="res-wide" id="resLegend"></div>
+                            <section class="res-card res-wide" id="resSpedCard" hidden><h2>Фигура SPED</h2><div class="res-sped" id="resSped"></div><p class="res-note">Цвет по шкале Фолля. Точки лимфы: Лф8 голова, Лф7 туловище и руки, Лф1 ноги, Лф4 контур вокруг фигуры. Нажмите на зону, чтобы измерить точку.</p></section>
                             <section class="res-card"><h2>Путь обследования</h2><p class="res-note">Порядок как у «лоцмана» AlfaMain: сначала самые низкие КИП. Нажмите, чтобы измерить все точки меридиана.</p><ol class="res-pilot" id="resPilot"></ol></section>
                             <section class="res-card"><h2>Один меридиан</h2><select class="form-select form-select-sm mb-2" id="resMer" aria-label="Меридиан"></select><div id="resMerBars"></div></section>
                             <section class="res-card"><h2>Суточный круг меридианов</h2><div id="resClock"></div></section>
@@ -845,6 +849,7 @@
     <script src="./js/app.js"></script>
     <script src="./js/programs.js"></script>
     <script src="./js/nozod.js"></script>
+    <script src="./js/foll-body.js"></script>
     <script src="./js/foll.js"></script>
     <script src="./js/foll-results.js"></script>
     <script src="./js/foll-drugs.js"></script>

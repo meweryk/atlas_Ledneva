@@ -24,7 +24,7 @@
         '4.9': [352, 360], '5.1': [297, 873], '5.4': [307, 750], '6.4': [273, 750], '7.4': [194, 718], '8.1': [148, 820],
         '8.2': [153, 790], '8.3': [163, 709], '8.7': [228, 346], '9.5': [114, 578], '10.4': [66, 612]
     };
-    const inMode = p => mode === 'meridian' || p.kip || (mode === 'sp' && p.sp);
+    const inMode = p => mode === 'meridian' || p.kip || (mode === 'sp' && p.sp) || isSped();
     const SIDES = { l: 'Левая', r: 'Правая' };
     // Замеры по зонам (квадранты): значение одно, сторона важна только у «Рука–нога»
     const ZM = { code: '', name: 'Зоны', points: [] };
@@ -36,6 +36,10 @@
         { m: ZM, only: 'l', p: SIDE }, { m: ZM, only: 'r', p: SIDE }
     ];
     const isZone = () => mode === 'zone';
+    // SPED: четыре точки лимфы раскрашивают фигуру человека (foll-body.js)
+    const isSped = () => mode === 'sped';
+    const lymph = () => data.meridians.find(m => m.code === 'Лф');
+    let bodyFirst = true;     // на телефоне: фигура или рисунок с точкой
     const zoneName = z => z.p === SIDE ? (z.only === 'l' ? 'Левая сторона' : 'Правая сторона') : z.p.n;
     const zoneText = v => v < 80 ? 'ниже нормы 80–88' : v > 88 ? 'выше нормы 80–88' : 'норма';
     const colorOf = (it, v) => !it.p.zone ? getFolColor(v) : { fill: v < 80 ? '#3b82f6' : v > 88 ? '#ef4444' : '#22c55e' };
@@ -84,6 +88,7 @@
     function buildList() {
         list = [];
         if (isZone()) list = ZONES.slice();
+        else if (isSped()) { const m = lymph(); list = window.FollBody.ORDER.map(n => ({ m, p: m.points.find(p => p.n === n) })); }
         else data.meridians.forEach((m, i) => {
             if (mode === 'meridian' && i !== merIndex) return;
             m.points.forEach(p => { if (inMode(p)) list.push({ m, p }); });
@@ -242,6 +247,16 @@
             '<text x="12" y="215" class="foll-note" style="text-anchor:start">правая</text><text x="188" y="215" class="foll-note" style="text-anchor:end">левая</text></svg>';
     }
 
+    // Фигура по показаниям: read подходит и «Замерам», и «Результатам»
+    const bodyRead = map => (n, s) => { const m = lymph(), v = map[recName({ m, p: m.points.find(p => p.n === n) })] || {}; return { v: v[s], d: v['d' + s] }; };
+    const figure = (map, pick) => window.FollBody.draw(bodyRead(map), pick);
+    function sped(id) {
+        mode = 'sped'; buildList();
+        index = Math.max(0, list.findIndex(it => it.p.n === parseInt(id, 10)));
+        side = String(id).endsWith('r') ? 'r' : 'l';
+        setSection('measure');
+    }
+
     // ---------- Карточка и список ----------
     function paintInput(el) {
         const v = el.value.trim();
@@ -261,9 +276,14 @@
         document.querySelector('#follPage .foll-card').dataset.only = isZone() ? cur.only : '';
         drawPanel(1, views[0]);
         drawPanel(2, views[1]);
-        $('follGrid').classList.toggle('is-two', views.length > 1);
-        $('follViews').hidden = views.length < 2;
+        $('follFigure').hidden = !isSped();
+        if (isSped()) $('follFigure').innerHTML = figure(values, { n: cur.p.n, side });
+        $('follGrid').classList.toggle('is-two', views.length > 1 || isSped());
+        $('follGrid').classList.toggle('is-sped', isSped());
+        $('follGrid').classList.toggle('is-point', isSped() && !bodyFirst);
+        $('follViews').hidden = views.length < 2 && !isSped();
         $('follViews').innerHTML = views.map(v => `<button type="button" class="btn btn-outline-secondary${v === cur.p.view ? ' active' : ''}" data-view="${v}">${data.views[v].side}</button>`).join('');
+        if (isSped()) $('follViews').innerHTML = [['1', 'Фигура', bodyFirst], ['', 'Где точка', !bodyFirst]].map(([k, t, on]) => `<button type="button" class="btn btn-outline-secondary${on ? ' active' : ''}" data-body-view="${k}">${t}</button>`).join('');
 
         document.querySelectorAll('#follModes [data-mode]').forEach(b => {
             b.classList.toggle('active', b.dataset.mode === mode);
@@ -283,6 +303,7 @@
         $('follMerName').textContent = zone ? 'Замер до точек, норма 80–88' : cur.m.name;
         $('follWhere').textContent = zone ? '' : `${SIDES[side]} ${info.limb}, ${info.side}.`;
         $('follLoc').textContent = zone ? cur.p.how : cur.p.loc ? cur.p.loc + '.' : 'Текстового описания места нет, смотрите рисунок.';
+        if (isSped()) $('follMerName').textContent = `Лимфа, на фигуре: ${window.FollBody.ZONE[cur.p.n]}`;
         const text = zone ? '' : infoOf(cur.p, side);
         if ($('follInfo').textContent !== text) $('follInfo').setAttribute('aria-expanded', 'false');
         $('follInfo').textContent = text;
@@ -522,7 +543,7 @@
             if (!b || b.dataset.mode === mode) return;
             const cur = list[index];
             mode = b.dataset.mode;
-            if (isZone()) { index = 0; buildList(); render(); return; }
+            if (isZone() || isSped()) { index = 0; side = 'l'; bodyFirst = true; buildList(); render(); return; }
             // остаёмся на том же меридиане
             if (mode === 'meridian' && !cur.p.zone) merIndex = data.meridians.indexOf(cur.m);
             buildList();
@@ -535,7 +556,11 @@
         const mer = d => { merIndex = (merIndex + d + data.meridians.length) % data.meridians.length; index = 0; side = 'l'; buildList(); render(); };
         $('follMerPrev').addEventListener('click', () => mer(-1));
         $('follMerNext').addEventListener('click', () => mer(1));
+        $('follFigure').addEventListener('click', e => { const z = e.target.closest('[data-body]'); if (z) sped(z.dataset.body); });
+        $('follFigure').addEventListener('keydown', e => { const z = e.target.closest('[data-body]'); if (z && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sped(z.dataset.body); } });
         $('follViews').addEventListener('click', e => {
+            const f = e.target.closest('[data-body-view]');
+            if (f) { bodyFirst = !!f.dataset.bodyView; render(); return; }
             const b = e.target.closest('[data-view]');
             if (!b || b.dataset.view === list[index].p.view) return;
             const i = list.findIndex(it => it.p.view === b.dataset.view);
@@ -574,5 +599,5 @@
     }
 
     init();
-    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
+    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, sped, figure, bodyRead, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
 })();

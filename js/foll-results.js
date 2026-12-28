@@ -129,6 +129,14 @@
                 `<td>${[z, has(l) && has(r) && Math.abs(l - r) > 5 ? 'разница сторон ' + Math.round(Math.abs(l - r)) : '', has(e) ? 'Эледия ' + esc(e) : ''].filter(Boolean).join(', ')}</td></tr>`).join('') + '</tbody></table>';
     }
 
+    // Фигура SPED: показывается, если измерена хотя бы одна из её точек; при сравнении — две
+    function spedHtml() {
+        const any = map => { const r = F.bodyRead(map); return window.FollBody.ORDER.some(n => has(r(n, 'l').v) || has(r(n, 'r').v)); };
+        if (!any(now)) return '';
+        const one = (map, d) => `<figure>${F.figure(map)}<figcaption>${dateText(d)}</figcaption></figure>`;
+        return (old && any(old) ? one(old, cmp) : '') + one(now, day);
+    }
+
     const legend = () => `<div class="res-legend"><span><i class="is-norm"></i>норма 49–65</span><span>↓ было падение стрелки</span><span><b class="is-diff">Код</b> разница сторон больше 5</span>${old ? '<span><i class="is-old"></i>' + dateText(cmp) + '</span>' : ''}</div>`;
 
     function render() {
@@ -159,6 +167,9 @@
         $('resPenta').innerHTML = pentagram();
         const way = pilot();
         $('resPilot').innerHTML = way.length ? way.map((w, k) => `<li><button type="button" class="res-way" data-go="${w.i}"><b>${k + 1}. ${esc(w.m.name)}</b><span>${w.s} ${w.v}, ${w.why}</span></button></li>`).join('') : '<li class="res-note">Все измеренные КИП в норме.</li>';
+        const body = spedHtml();
+        $('resSpedCard').hidden = !body;
+        $('resSped').innerHTML = body;
         const ms = F.data().meridians;
         // по умолчанию — меридиан, где измерено больше всего точек
         if (mer < 0) mer = ms.map((m, i) => [m.points.filter(p => { const v = val(now, { m, p }); return has(v.l) || has(v.r); }).length, i]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
@@ -171,7 +182,7 @@
         const sheet = document.createElement('div');
         sheet.id = 'printSheet';
         sheet.innerHTML = `<h1>Обследование по Фоллю</h1><p>${esc($('resUser').textContent)} · ${dateText(day)}${old ? ' · сравнение с ' + dateText(cmp) : ''}</p>` +
-            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
+            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${spedHtml() ? `<h2>Фигура SPED</h2><div class="res-sped">${spedHtml()}</div>` : ''}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
         document.body.append(sheet);
         document.body.classList.add('print-sheet');
         const done = () => { document.body.classList.remove('print-sheet'); sheet.remove(); };
@@ -180,8 +191,9 @@
     }
 
     const go = el => {
-        const c = el && el.closest('[data-code],[data-mer],[data-go]');
+        const c = el && el.closest('[data-code],[data-mer],[data-go],[data-body]');
         if (!c) return;
+        if (c.dataset.body) { F.sped(c.dataset.body); return; }
         if (c.dataset.code) F.open(c.dataset.code);
         else F.meridian(c.dataset.go !== undefined ? +c.dataset.go : F.data().meridians.findIndex(m => m.code === c.dataset.mer));
     };

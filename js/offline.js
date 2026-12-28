@@ -25,6 +25,7 @@
         './js/offline.js',
         './js/programs.js',
         './js/foll.js',
+        './js/foll-body.js',
         './js/foll-results.js',
         './js/foll-drugs.js',
         './foll-cells.json',
