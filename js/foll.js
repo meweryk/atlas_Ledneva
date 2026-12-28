@@ -153,6 +153,59 @@
     // Место точки на рисунке с учётом поворота на 180°
     const at = (it, s) => flip ? [198 - it.p[s][0], 354 - it.p[s][1]] : it.p[s];
 
+    // Увеличение: общее для обоих рисунков, середина окна у каждого своя
+    const ZOOMS = [1, 1.6, 2.5, 4];
+    let zoom = 0;
+    const mid = {};           // { 1: { key, view, x, y }, 2: … }
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    function windowOf(slot) {
+        const z = ZOOMS[zoom], w = VB.w / z, h = VB.h / z, m = mid[slot];
+        return { x: clamp(m.x - w / 2, VB.x, VB.x + VB.w - w), y: clamp(m.y - h / 2, VB.y, VB.y + VB.h - h), w, h };
+    }
+    // Окно стоит на месте, пока выбранная точка в нём хорошо видна
+    function aim(slot, view, here, active) {
+        const s = side, key = [view, s, flip].join();
+        const spots = here.filter(o => !active || o.i === index).map(o => at(o.it, s));
+        const c = [0, 1].map(k => spots.reduce((a, p) => a + p[k], 0) / (spots.length || 1));
+        if (mid[slot]?.key !== key) { mid[slot] = { key, x: c[0], y: c[1] }; return; }
+        if (!active || mid[slot].point === index) return;
+        const v = windowOf(slot);
+        if (c[0] < v.x + v.w * .15 || c[0] > v.x + v.w * .85 || c[1] < v.y + v.h * .15 || c[1] > v.y + v.h * .85) Object.assign(mid[slot], { x: c[0], y: c[1] });
+    }
+    const boxText = v => `${v.x} ${v.y} ${v.w} ${v.h}`;
+    function zoomBy(d) {
+        zoom = clamp(zoom + d, 0, ZOOMS.length - 1);
+        // увеличиваем к выбранной точке
+        const p = list[index].p;
+        [1, 2].forEach(n => { if (mid[n] && $('follPanel' + n).dataset.view === p.view) [mid[n].x, mid[n].y] = at(list[index], side); });
+        render();
+    }
+    // Увеличенный рисунок двигают пальцем или мышью
+    function dragging(slot) {
+        const el = $('follPanel' + slot).querySelector('.foll-canvas');
+        let from = null, moved = false;
+        el.addEventListener('pointerdown', e => {
+            moved = false;
+            if (!zoom || !e.isPrimary || e.button) return;
+            const v = windowOf(slot);
+            from = { x: e.clientX, y: e.clientY, cx: v.x + v.w / 2, cy: v.y + v.h / 2, k: 1 / el.querySelector('svg').getScreenCTM().a };
+        });
+        el.addEventListener('pointermove', e => {
+            if (!from || !e.isPrimary) return;
+            const dx = e.clientX - from.x, dy = e.clientY - from.y;
+            if (!moved && Math.hypot(dx, dy) < 6) return;
+            if (!moved) { moved = true; el.setPointerCapture(e.pointerId); }
+            const w = VB.w / ZOOMS[zoom] / 2, h = VB.h / ZOOMS[zoom] / 2;
+            mid[slot].x = clamp(from.cx - dx * from.k, VB.x + w, VB.x + VB.w - w);
+            mid[slot].y = clamp(from.cy - dy * from.k, VB.y + h, VB.y + VB.h - h);
+            el.querySelector('svg').setAttribute('viewBox', boxText(windowOf(slot)));
+        });
+        const end = () => { from = null; };
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        el.addEventListener('click', e => { if (moved) moved = false; else pick(e, slot); });
+    }
+
     // Рисунки, через которые проходит меридиан выбранной точки (один или два)
     function viewsNow() {
         const m = list[index].m;
@@ -168,41 +221,47 @@
         const active = cur.p.view === view;
         const info = data.views[view];
         const here = list.map((it, i) => ({ it, i })).filter(o => o.it.p.view === view);
-        let svg = `<svg viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" role="img" aria-label="${SIDES[s]} ${info.limb}, ${info.side}${active ? '. Выбрана точка ' + esc(label(cur)) : ''}">` +
+        aim(slot, view, here, active);
+        if (active) mid[slot].point = index;
+        // Метки растут медленнее рисунка, поэтому соседние точки расходятся
+        const v = windowOf(slot), k = ZOOMS[zoom] ** -0.7;
+        const mark = (x, y, body) => `<g transform="translate(${x} ${y}) scale(${k})">${body}</g>`;
+        let svg = `<svg viewBox="${boxText(v)}" role="img" aria-label="${SIDES[s]} ${info.limb}, ${info.side}${active ? '. Выбрана точка ' + esc(label(cur)) : ''}">` +
             `<image href="pictures/foll/${view}-${s}.webp" x="0" y="0" width="198" height="354"${flip ? ' transform="rotate(180 99 177)"' : ''}/>`;
         if (view === 'footSide') {
             const [inner, outer] = flip ? [216, 18] : [22, 180];
             svg += `<text class="foll-note" x="99" y="${inner}">внутренняя сторона</text><text class="foll-note" x="99" y="${outer}">наружная сторона</text>`;
         }
         if (mode === 'meridian') {
-            svg += `<polyline class="foll-line" points="${here.map(o => at(o.it, s).join(',')).join(' ')}"/>`;
+            svg += `<polyline class="foll-line" style="stroke-width:${0.9 * k}" points="${here.map(o => at(o.it, s).join(',')).join(' ')}"/>`;
         }
         here.forEach(o => {
             if (o.i === index) return;
             const [x, y] = at(o.it, s);
-            const v = values[recName(o.it)]?.[s];
-            const c = v !== null && v !== undefined ? getFolColor(Math.round(v)) : null;
-            svg += `<circle class="foll-dot${c ? ' has-value' : ''}" cx="${x}" cy="${y}" r="3.1"${c ? ` style="fill:${c.fill}"` : ''}/>`;
+            const n = values[recName(o.it)]?.[s];
+            const c = n !== null && n !== undefined ? getFolColor(Math.round(n)) : null;
+            svg += mark(x, y, `<circle class="foll-dot${c ? ' has-value' : ''}" r="3.1"${c ? ` style="fill:${c.fill}"` : ''}/>`);
         });
         if (active) {
             const [x, y] = at(cur, s);
             const text = label(cur);
             const w = 11 + text.length * 7.4;
             // Подпись ставим туда, где она закрывает меньше соседних точек
-            const spots = [[x + 11, y - 8.5], [x - 11 - w, y - 8.5], [x - w / 2, y - 29], [x - w / 2, y + 12], [x + 8, y - 25], [x - 8 - w, y - 25], [x + 8, y + 9], [x - 8 - w, y + 9]];
-            const cost = ([a, b]) => {
-                if (a < VB.x + 1 || a + w > VB.x + VB.w - 1 || b < VB.y + 1 || b + 17 > VB.y + VB.h - 1) return 99;
+            const spots = [[11, -8.5], [-11 - w, -8.5], [-w / 2, -29], [-w / 2, 12], [8, -25], [-8 - w, -25], [8, 9], [-8 - w, 9]];
+            const cost = ([dx, dy]) => {
+                const a = x + dx * k, b = y + dy * k;
+                if (a < v.x + 1 || a + w * k > v.x + v.w - 1 || b < v.y + 1 || b + 17 * k > v.y + v.h - 1) return 99;
                 return here.filter(o => {
                     const [px, py] = at(o.it, s);
-                    return o.i !== index && px > a - 4 && px < a + w + 4 && py > b - 4 && py < b + 21;
+                    return o.i !== index && px > a - 4 * k && px < a + (w + 4) * k && py > b - 4 * k && py < b + 21 * k;
                 }).length;
             };
             const [tx, ty] = spots.reduce((m, c) => cost(c) < cost(m) ? c : m);
-            svg += `<g class="foll-active">` +
-                `<circle class="foll-halo" cx="${x}" cy="${y}" r="8.5"/>` +
-                `<circle class="foll-core" cx="${x}" cy="${y}" r="4.6"/>` +
+            svg += mark(x, y, `<g class="foll-active">` +
+                `<circle class="foll-halo" r="8.5"/>` +
+                `<circle class="foll-core" r="4.6"/>` +
                 `<rect x="${tx}" y="${ty}" width="${w}" height="17" rx="4"/>` +
-                `<text x="${tx + w / 2}" y="${ty + 12.6}">${esc(text)}</text></g>`;
+                `<text x="${tx + w / 2}" y="${ty + 12.6}">${esc(text)}</text></g>`);
         }
         svg += '</svg>';
         box.classList.toggle('is-current', active);
@@ -213,6 +272,9 @@
         turn.title = flip ? 'Повернуть пальцами вниз' : 'Повернуть пальцами вверх';
         turn.setAttribute('aria-label', turn.title);
         box.querySelector('.foll-canvas').innerHTML = svg;
+        box.classList.toggle('is-zoomed', zoom > 0);
+        box.querySelector('[data-zoom="1"]').disabled = zoom === ZOOMS.length - 1;
+        box.querySelector('[data-zoom="-1"]').disabled = zoom === 0;
     }
 
     // Нажатие выбирает ближайшую точку: попадать точно в кружок не нужно
@@ -222,7 +284,7 @@
         const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const view = $('follPanel' + slot).dataset.view;
         const s = side;
-        let best = -1, dist = 16;
+        let best = -1, dist = 16 * ZOOMS[zoom] ** -0.7;
         list.forEach((it, i) => {
             if (it.p.view !== view) return;
             const d = Math.hypot(at(it, s)[0] - pt.x, at(it, s)[1] - pt.y);
@@ -574,8 +636,8 @@
             if (i >= 0) { index = i; render(); }
         });
         $('follSides').addEventListener('click', e => { const b = e.target.closest('[data-side]'); if (b) { side = b.dataset.side; render(); } });
-        $('follPanel1').querySelector('.foll-canvas').addEventListener('click', e => pick(e, 1));
-        $('follPanel2').querySelector('.foll-canvas').addEventListener('click', e => pick(e, 2));
+        [1, 2].forEach(dragging);
+        document.querySelectorAll('#follPage [data-zoom]').forEach(b => b.addEventListener('click', () => zoomBy(+b.dataset.zoom)));
         document.querySelectorAll('#follPage .foll-rotate').forEach(b => b.addEventListener('click', () => {
             flip = !flip;
             try { localStorage.setItem(FLIP_KEY, flip ? '1' : '0'); } catch (e) { /* не запомнится */ }

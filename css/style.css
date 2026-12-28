@@ -1688,3 +1688,12 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
     body.foll-open .navbar-brand span, body.foll-open #installBtn, body.foll-open .status-text,
     .status-bar:has(#installBtn:not(.d-none)) .status-text { display: none; }
 }
+
+/* Фолль: увеличение рисунка */
+.foll-panel { position: relative; }
+.foll-panel.is-zoomed .foll-canvas { touch-action: none; cursor: grab; }
+.foll-panel.is-zoomed .foll-canvas:active { cursor: grabbing; }
+.foll-zoom { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; }
+.foll-zoom button { width: 36px; height: 36px; padding: 0; border: 1px solid #4b628a; border-radius: 8px; background: rgba(28, 48, 80, .85); color: #ffe68a; font-size: 1.1rem; line-height: 1; touch-action: manipulation; }
+.foll-zoom button:hover { background: #29446e; }
+.foll-zoom button:disabled { opacity: .4; }
