@@ -105,7 +105,7 @@
         timer = setTimeout(async () => {
             if (busy) { sync(); return; }
             const want = sum.join(',');
-            if (!D().online() || want === sent) { paint(); return; }
+            if (!D()?.online() || want === sent) { paint(); return; }
             const r = await run(sum.length ? 'connect' : 'clear', sum);
             if (r.ok) sent = want; else { sent = '?'; note(r.error, 'warn'); }
             paint();
@@ -295,7 +295,7 @@
     // Разница считается настоящей, если она больше единицы и заметно больше разброса
     const real = (d, se) => Math.abs(d) > 1 && Math.abs(d) > 2.3 * se;
     const conclude = (d, se) => real(d, se) ? `показание ${d > 0 ? 'выше' : 'ниже'} на ${f1(Math.abs(d))}, это больше разброса` : `разницы не видно (${d > 0 ? '+' : ''}${f1(d)}, разброс ±${f1(2 * se)})`;
-    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on || !sum.length; }); ['testSens', 'testAll'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
+    function buttons(on) { ['testAuto', 'testBlind'].forEach(id => { $(id).disabled = on || !sum.length; }); ['testSens', 'testAll', 'testProbe'].forEach(id => { $(id).disabled = on; }); $('testStop').hidden = !on; $('testCopy').hidden = on || !report; }
     const names = () => sum.map(nameOf).join(' + ');
     function openTest() {
         if (!D()?.online() || !D().calibrated()) { note('Подключите прибор и сделайте калибровку.', 'warn'); return; }
@@ -415,12 +415,27 @@
             ...rows.map(r => `${r.n}. ${nameOf(r.n)}: ${r.all.map(x => x.toFixed(3)).join(' ')} | x${r.m.toFixed(2)}${r.out ? ' | больше разброса' : ''}`), `граница разброса: ±${(lim * 100).toFixed(1)}%, вышли за неё: ${hit} из ${rows.length}`].join('\n');
         tell(`Готово. Обычный разброс ±${Math.round(lim * 100)}%, за него вышли ${hit} из ${rows.length}.`, 'ok');
     }
+    // Связь: меняется ли служебный ответ прибора после команд
+    async function probe() {
+        report = ''; $('testOut').innerHTML = ''; tell('Проверяю связь…');
+        const r = await run('probe', []); sent = '?'; sync();
+        if (!r.ok || !Array.isArray(r.steps)) { tell(r.ok || r.error === 'нужна одна ячейка' ? 'Нужна Pribor_Foll.exe версии 1.10.' : r.error, 'warn'); return; }
+        // байты 5 и 6 — само показание электродов, их не сравниваем
+        const steps = r.steps.map(s => { const [name, f] = String(s).split('|'); return { name, f: f.split(' '), key: f.split(' ').map(x => x.slice(0, 10) + x.slice(14)) }; });
+        const key = i => [...new Set(steps[i].key)].sort().join(','), diff = (a, b) => key(a) !== key(b);
+        const line = (what, yes) => `<tr><td style="white-space:normal">${what}</td><td class="${yes ? 'is-ok' : ''}" style="white-space:normal">${yes ? 'ответ изменился' : 'ответ не изменился'}</td></tr>`;
+        $('testOut').innerHTML = '<table class="res-table"><thead><tr><th>Команда</th><th>Прибор</th></tr></thead><tbody>' + line('Проверить занятую и пустую ячейку', diff(6, 7)) + line('Подключить ячейку 3', diff(1, 2)) + line('Добавить ячейку 4', diff(2, 3)) + line('Подключить пустую ячейку 241', diff(4, 5)) + '</tbody></table>';
+        report = ['Проверка связи', ...steps.map(s => s.name + ': ' + s.f.join(' '))].join('\n');
+        $('testCopy').hidden = false;
+        tell('Готово. Скопируйте результат для чата.', 'ok');
+    }
     function halt() { stop = true; if (blind) { blind = null; tell('Остановлено.'); buttons(false); sync(); } }
     $('drugTest').addEventListener('click', openTest);
     $('testAuto').addEventListener('click', auto);
     $('testBlind').addEventListener('click', blindStart);
     $('testSens').addEventListener('click', () => sweep('sens'));
     $('testAll').addEventListener('click', () => sweep('all'));
+    $('testProbe').addEventListener('click', probe);
     $('testStop').addEventListener('click', halt);
     $('testClose').addEventListener('click', () => test.close());
     test.addEventListener('close', halt);
