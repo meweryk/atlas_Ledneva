@@ -240,6 +240,53 @@
         dlg.close(); $('drugFind').value = ''; render();
         note(`Записано: «${name}», ячейка ${n}.`, 'ok');
     }
+    // Ячейка стёрта в приборе: убираем её из списка, рецепта и карты памяти
+    function forget(n) {
+        if (isFactory(n)) store.names[n] = null; else delete store.names[n];
+        save();
+        setRecipe(recipe().filter(x => x !== n));
+        if (map) map = map.slice(0, n) + '0' + map.slice(n + 1);
+    }
+    // Стирание своих записей: только отмеченные, по одной, каждая с проверкой
+    const wipe = $('wipeDialog');
+    const own = () => { const g = all().find(x => x.name === 'Мои записи'); return g ? g.cells : []; };
+    const ticked = () => [...$('wipeList').querySelectorAll('input:checked')].map(i => +i.value);
+    const wsay = (t, kind) => { $('wipeState').textContent = t; $('wipeState').className = 'res-note' + (kind ? ' is-' + kind : ''); };
+    let wiping = false;
+    function wipeCount() { const n = ticked().length; $('wipeGo').textContent = n ? `Стереть отмеченные: ${n}` : 'Стереть отмеченные'; $('wipeGo').disabled = !n || wiping || !D()?.online(); }
+    function wipeDraw() {
+        const list = own();
+        $('wipeList').innerHTML = list.length ? list.map(([n, t]) => `<label><input type="checkbox" value="${n}"> <b>${n}</b> ${esc(t)}</label>`).join('') : '<p class="res-note">Своих записей нет.</p>';
+        wipeCount();
+    }
+    function openWipe() {
+        wipeDraw(); $('wipeWord').value = '';
+        wsay(D()?.online() ? '' : 'Прибор не подключён, стереть нельзя.', 'warn');
+        wipe.showModal();
+    }
+    async function wipeRun() {
+        const cells = ticked();
+        if (!cells.length || wiping) return;
+        if ($('wipeWord').value.trim() !== String(cells.length)) { wsay(`Чтобы подтвердить, впишите, сколько ячеек стереть: ${cells.length}.`, 'warn'); $('wipeWord').focus(); return; }
+        wiping = true; wipeCount(); $('wipeList').querySelectorAll('input').forEach(i => { i.disabled = true; });
+        const done = []; let bad = '';
+        for (const n of cells) {
+            wsay(`Стираю ${done.length + 1} из ${cells.length}: ячейка ${n}, «${nameOf(n)}»…`);
+            const r = await run('erase', [n]);
+            if (!r.ok) { bad = r.error; break; }   // при первой же ошибке останавливаемся
+            forget(n); done.push(n);
+        }
+        wiping = false; sent = '?'; sum = [];
+        render(); sync(); wipeDraw(); $('wipeWord').value = '';
+        wsay((done.length ? `Стёрты ячейки: ${done.join(', ')}.` : '') + (bad ? ` Остановлено: ${bad}.` : ''), bad ? 'warn' : 'ok');
+    }
+    $('drugWipe').addEventListener('click', openWipe);
+    $('wipeList').addEventListener('change', wipeCount);
+    $('wipeAll').addEventListener('click', () => { const b = [...$('wipeList').querySelectorAll('input')], on = b.some(i => !i.checked); b.forEach(i => { i.checked = on; }); wipeCount(); });
+    $('wipeGo').addEventListener('click', wipeRun);
+    $('wipeClose').addEventListener('click', () => wipe.close());
+    wipe.addEventListener('cancel', e => { if (wiping) e.preventDefault(); });
+
     async function eraseCell() {
         if ($('cellEraseBox').hidden) {
             $('cellEraseBox').hidden = false;
@@ -254,10 +301,7 @@
         sent = '?'; sum = [];
         if (!r.ok) { say('Не стёрто: ' + r.error, 'warn'); render(); return; }
         const was = nameOf(cell);
-        if (isFactory(cell)) store.names[cell] = null; else delete store.names[cell];
-        save();
-        setRecipe(recipe().filter(n => n !== cell));
-        if (map) map = map.slice(0, cell) + '0' + map.slice(cell + 1);
+        forget(cell);
         dlg.close(); render();
         note(`Стёрта ячейка ${cell}: «${was}».`, 'ok');
     }

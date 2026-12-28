@@ -1534,3 +1534,6 @@ body.foll-open.lakes-on main { padding-bottom: calc(112px + env(safe-area-inset-
 #testDialog .res-scroll { max-height: 38vh; overflow: auto; }
 #testDialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
 #testDialog { width: min(600px, calc(100vw - 24px)); }
+.wipe-list { max-height: 40vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; }
+.wipe-list label { display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; cursor: pointer; }
+.wipe-list b { min-width: 2.2em; color: var(--muted); font-weight: 500; }
