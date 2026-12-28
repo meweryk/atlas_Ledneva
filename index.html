@@ -463,7 +463,9 @@
                         <button type="button" class="btn btn-outline-secondary active" data-section="measure" aria-pressed="true">Замеры</button>
                         <button type="button" class="btn btn-outline-secondary" data-section="results" aria-pressed="false">Результаты</button>
                         <button type="button" class="btn btn-outline-secondary" data-section="drugs" aria-pressed="false">Препараты</button>
+                        <button type="button" class="btn btn-outline-secondary" data-section="vrt" aria-pressed="false" title="Вегетативный резонансный тест">Шиммель</button>
                     </div>
+                    <button type="button" class="help-btn" id="follHelp" data-help="" aria-label="Метод Фолля: как измерять" title="Метод Фолля: как измерять"><i class="bi bi-info-circle"></i><span>Как измерять</span></button>
                     <div class="btn-group btn-group-sm" id="follModes" role="group" aria-label="Режим">
                         <button type="button" class="btn btn-outline-secondary" data-mode="kip" title="Контрольные измерительные пункты">КИП</button>
                         <button type="button" class="btn btn-outline-secondary" data-mode="sp" title="Контрольные и суммарные точки">КИП+СП</button>
@@ -562,6 +564,46 @@
                         <section class="res-card"><h2>Проверки сегодня</h2><div class="res-scroll" id="drugTests"></div></section>
                     </div>
                 </div>
+                <div class="foll-results foll-drugs foll-vrt" id="follVrt" hidden>
+                    <section class="res-card drug-left">
+                        <div class="vrt-scheme">
+                            <select class="form-select form-select-sm" id="vrtScheme" aria-label="Схема проверки"></select>
+                            <p class="res-note" id="vrtHow"></p>
+                            <div class="drug-chips" id="vrtFilters"></div>
+                        </div>
+                        <input type="search" class="form-control form-control-sm" id="vrtFind" placeholder="Найти маркер или номер ячейки" aria-label="Найти маркер">
+                        <div class="drug-list" id="vrtList"></div>
+                    </section>
+                    <div class="drug-right">
+                        <section class="res-card">
+                            <div class="vrt-title"><h2>Шиммель, ВРТ</h2><button type="button" class="help-link" data-help="vrt"><i class="bi bi-info-circle"></i> О методе</button></div>
+                            <p class="vrt-step" id="vrtStep"></p>
+                            <div class="vrt-scale">
+                                <b id="vrtBig">–</b>
+                                <div class="vrt-main">
+                                    <div class="vrt-bar"><i id="vrtFill"></i><span class="vrt-mark" id="vrtMark" hidden></span></div>
+                                    <div class="vrt-ticks" aria-hidden="true"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span></div>
+                                    <div class="vrt-real" id="vrtReal"></div>
+                                </div>
+                            </div>
+                            <div class="drug-head"><b>Маркер</b><div class="drug-chips" id="vrtCur"></div><span id="vrtLink"></span><button type="button" class="btn btn-sm btn-outline-secondary" id="vrtFix" title="Оставить в цепи и добавлять к нему следующие">Сделать фильтром</button></div>
+                            <div class="drug-head"><b>Фильтры</b><div class="drug-chips" id="vrtFixed"></div></div>
+                            <div id="vrtDevice"></div>
+                            <div class="vrt-save">
+                                <input type="number" inputmode="numeric" min="1" max="100" class="form-control" id="vrtVal" placeholder="прибор" aria-label="Показание прибора">
+                                <button type="button" class="btn btn-success" id="vrtSave"></button>
+                                <button type="button" class="btn btn-outline-secondary" id="vrtNew">Другая точка</button>
+                            </div>
+                            <div class="drug-result" id="vrtVerdict"></div>
+                            <p class="res-note" id="vrtNote" role="status"></p>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="vrtTest">Проверить вслепую, влияет ли маркер</button>
+                        </section>
+                        <section class="res-card">
+                            <div class="vrt-title"><h2>Протокол</h2><select class="form-select form-select-sm" id="vrtDay" aria-label="Дата"></select><button type="button" class="btn btn-sm btn-outline-secondary" id="vrtPrint"><i class="bi bi-printer"></i> Печать</button></div>
+                            <div class="res-scroll" id="vrtTable"></div>
+                        </section>
+                    </div>
+                </div>
                 <div class="foll-results" id="follResults" hidden>
                     <div class="res-tools" id="resTools">
                         <b id="resUser"></b>
@@ -581,12 +623,85 @@
                             <section class="res-card"><h2>Один меридиан</h2><select class="form-select form-select-sm mb-2" id="resMer" aria-label="Меридиан"></select><div id="resMerBars"></div></section>
                             <section class="res-card"><h2>Суточный круг меридианов</h2><div id="resClock"></div></section>
                             <section class="res-card"><h2>Пять элементов</h2><div id="resPenta"></div><p class="res-note">Среднее по КИП. Сплошные стрелки: порождение, пунктирные: контроль.</p></section>
-                            <section class="res-card res-wide"><h2>Протокол</h2><div class="res-scroll" id="resTable"></div></section>
+                            <section class="res-card res-wide"><h2>Протокол</h2><div id="resGrid"></div><p class="res-note">Сетка как в AlfaMain: по строкам меридианы, по столбцам номера точек. Рамкой выделены КИП. Нажмите на клетку, чтобы измерить точку.</p><div class="res-scroll" id="resTable"></div></section>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
+        <dialog class="foll-dialog help-dialog" id="helpDialog" aria-labelledby="helpTitle">
+            <div class="help-head"><h3 id="helpTitle">Метод Фолля: как измерять</h3><button type="button" class="btn-close btn-close-white" id="helpClose" aria-label="Закрыть"></button></div>
+            <div class="help-body">
+                <p>Прибор измеряет, как кожа проводит слабый ток в точках на кистях и стопах. Показание от 0 до 100 сравнивают с нормой.</p>
+                <p><b>Записывать показания можно двумя способами:</b> вводить числа вручную или подключить прибор, и они появятся в полях сами. Прибор подключается к компьютеру или к телефону.</p>
+                <details data-help-item="manual">
+                    <summary><i class="bi bi-pencil-square"></i> Вручную, с любым прибором Фолля</summary>
+                    <p>Работает на сайте и в приложении, на компьютере и телефоне, без интернета.</p>
+                    <ol>
+                        <li>На вкладке «История» добавьте пользователя: замеры сохраняются за ним.</li>
+                        <li>В «Замерах» выберите точку. Рисунок покажет, где она.</li>
+                        <li>Измерьте её своим прибором слева и справа.</li>
+                        <li>Впишите числа в поля «Л» и «П» и нажмите «Записать». Откроется следующая точка.</li>
+                    </ol>
+                </details>
+                <details data-help-item="pc">
+                    <summary><i class="bi bi-pc-display"></i> Прибор к компьютеру, USB-кабель</summary>
+                    <p>Нужны Windows, браузер Chrome или Edge и программа Pribor_Foll.exe: она передаёт показания с прибора на сайт.</p>
+                    <ol>
+                        <li>Подключите прибор кабелем к USB компьютера. Закройте AlfaMain и AlfaVRT: прибором может пользоваться одна программа.</li>
+                        <li>Запустите Pribor_Foll.exe и не закрывайте её окно. Она сама откроет Атлас.</li>
+                        <li>Нажмите «Подключить прибор». Если браузер спросит про доступ к приложениям на устройстве, разрешите.</li>
+                        <li>Замкните электроды и нажмите «Калибровка». Она действует до конца дня.</li>
+                    </ol>
+                </details>
+                <details data-help-item="phone">
+                    <summary><i class="bi bi-phone"></i> Прибор к телефону, переходник OTG</summary>
+                    <p>Нужны телефон Android с поддержкой OTG, приложение Атлас и переходник OTG. В браузере телефона и на iPhone прибор не подключается, там числа вводят вручную.</p>
+                    <ol>
+                        <li>Установите приложение: меню «Ещё», «Приложение для Android».</li>
+                        <li>Вставьте переходник OTG в телефон, в него USB-кабель прибора. Программа для компьютера не нужна.</li>
+                        <li>Разрешите Атласу доступ к прибору, когда Android спросит.</li>
+                        <li>В «Замерах» нажмите «Подключить прибор», замкните электроды и нажмите «Калибровка».</li>
+                    </ol>
+                </details>
+                <details data-help-item="touch">
+                    <summary><i class="bi bi-hand-index"></i> Как мерить с подключённым прибором</summary>
+                    <p>Подходит прибор, который работает с AlfaMain и AlfaVRT. С другим прибором вводите числа вручную.</p>
+                    <ol>
+                        <li>Выберите точку и сторону. Один электрод человек держит в руке, щупом коснитесь точки.</li>
+                        <li>Держите с ровным нажимом. Первый сигнал: показание установилось. Подождите второго, за это время проверяется падение стрелки.</li>
+                        <li>Уберите щуп, число останется в поле. Нажмите «Записать» или измерьте ещё раз.</li>
+                        <li>С галочкой «записывать сразу» замер сохраняется сам и открывается следующая точка.</li>
+                    </ol>
+                </details>
+                <details data-help-item="scale">
+                    <summary><i class="bi bi-speedometer2"></i> Что означают числа</summary>
+                    <table class="res-table"><tbody>
+                        <tr><td>90–100</td><td>общее воспаление</td></tr>
+                        <tr><td>81–89</td><td>частичное воспаление</td></tr>
+                        <tr><td>66–80</td><td>повышенная возбудимость</td></tr>
+                        <tr class="is-ok"><td>49–65</td><td>норма</td></tr>
+                        <tr><td>40–48</td><td>начальное снижение функции</td></tr>
+                        <tr><td>30–39</td><td>умеренное снижение</td></tr>
+                        <tr><td>20–29</td><td>значительное снижение</td></tr>
+                        <tr><td>ниже 20</td><td>резкое снижение</td></tr>
+                    </tbody></table>
+                    <p>Так показания называют в самом методе. Стрелка «↓» означает, что показание установилось, а потом упало больше чем на 5 единиц. Разницу сторон больше 5 единиц Атлас отмечает. Для зон («рука–рука» и другие) норма 80–88.</p>
+                </details>
+                <details data-help-item="vrt">
+                    <summary><i class="bi bi-soundwave"></i> Метод Шиммеля (ВРТ)</summary>
+                    <p>Мерят не много точек, а одну, но с разными маркерами. Маркеры хранятся в ячейках прибора, поэтому подключать их можно только с прибором.</p>
+                    <ol>
+                        <li>Измерьте точку без маркеров и нажмите «Принять за 80». Показания умножаются на один множитель, настоящее число видно под шкалой.</li>
+                        <li>Выберите маркер и измерьте ту же точку. Заметно ниже 80 обозначают «−», около 80 обозначают «+».</li>
+                        <li>Маркер, который дал «−», можно сделать фильтром и добавлять к нему следующие. Если показание вернулось к 80, это «+».</li>
+                    </ol>
+                    <p>Снижением Атлас считает сдвиг больше 10 делений шкалы и больше 5 единиц прибора: меньшие сдвиги дают нажим и влажность кожи. Надёжнее всего проверка вслепую, когда вы не знаете, подключён ли маркер.</p>
+                </details>
+                <p class="res-note">Показания по Фоллю и Шиммелю не диагноз: точность этих методов научно не подтверждена. Не начинайте и не отменяйте лечение по ним, решайте это с врачом. Не проводите замеры людям с кардиостимулятором.</p>
+            </div>
+        </dialog>
 
         <dialog class="foll-dialog drug-dialog" id="testDialog" aria-labelledby="testTitle">
             <h3 id="testTitle">Влияет ли препарат на показание</h3>
@@ -853,6 +968,8 @@
     <script src="./js/foll.js"></script>
     <script src="./js/foll-results.js"></script>
     <script src="./js/foll-drugs.js"></script>
+    <script src="./js/foll-vrt.js"></script>
+    <script src="./js/foll-help.js"></script>
     <script src="./js/voll-meter.js"></script>
     <script src="./js/device.js"></script>
     <script src="./js/lakes.js"></script>

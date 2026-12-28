@@ -458,10 +458,12 @@
     const FIELD = { l: 'follValL', r: 'follValR' };
     const here = t => list[index] && list[index].p === t.p && side === t.side;
     const drugs = () => section === 'drugs';
-    const target = () => drugs() ? window.FollDrugs.target() : (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
+    // Проверка вслепую идёт поверх «Препаратов» и «Шиммеля», её касания забирает foll-drugs.js
+    const target = () => drugs() || window.FollDrugs.blind() ? window.FollDrugs.target() : section === 'vrt' ? window.FollVrt.target() : (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
     // Поймано значение: показываем в поле
     function fill(t, value, drop) {
         if (t.drug) return drugs() && window.FollDrugs.fill(t, value, drop);
+        if (t.vrt) return section === 'vrt' && window.FollVrt.fill(t, value);
         if (!here(t)) return false;
         $(FIELD[t.side]).value = value;
         paintInput($(FIELD[t.side]));
@@ -471,12 +473,14 @@
     // Щуп убрали, включена автоматическая запись. Возвращает true или причину, почему не записано
     function commit(t, value, drop) {
         if (t.drug) return window.FollDrugs.commit(t, value, drop);
+        if (t.vrt) return section === 'vrt' ? window.FollVrt.commit(t, value) : 'Раздел закрыли, не записано.';
         if (!here(t)) { drops = {}; return `${t.text}: во время замера выбрали другую точку, не записано`; }
         fill(t, value, drop);
         if (!(typeof getActiveUser === 'function' && getActiveUser())) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
         return save(true) === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
     }
-    const next = t => { if (!t.drug && here(t)) step(1); };
+    const next = t => { if (!t.drug && !t.vrt && here(t)) step(1); };
+    const why = t => t.drug ? window.FollDrugs.why(t) : t.vrt ? window.FollVrt.why(t) : 'выбрали другую точку, значение не сохранено';
 
     // ---------- Внешние вызовы ----------
     async function show() {
@@ -485,13 +489,15 @@
         render();
         if (section === 'results') window.FollResults.render();
         if (section === 'drugs') window.FollDrugs.show();
+        if (section === 'vrt') window.FollVrt.show();
         window.FollDevice?.resume();
     }
 
-    // Разделы вкладки: «Замеры» и «Результаты»
+    // Разделы вкладки: «Замеры», «Результаты», «Препараты», «Шиммель»
     let section = 'measure';
     function setSection(name) {
         if (section === 'drugs' && name !== 'drugs') window.FollDrugs.leave();
+        if (section === 'vrt' && name !== 'vrt') window.FollVrt.leave();
         section = name;
         document.querySelectorAll('#follSections [data-section]').forEach(b => {
             b.classList.toggle('active', b.dataset.section === name);
@@ -500,11 +506,12 @@
         $('follPage').classList.toggle('is-results', name !== 'measure');
         $('follResults').hidden = name !== 'results';
         $('follDrugs').hidden = name !== 'drugs';
-        // Панель прибора одна на оба раздела
+        $('follVrt').hidden = name !== 'vrt';
+        // Панель прибора одна на все разделы
         const dev = $('follDevice');
-        if (name === 'drugs') $('drugDevice').append(dev); else document.querySelector('#follPage .foll-vals').before(dev);
+        if (name === 'drugs') $('drugDevice').append(dev); else if (name === 'vrt') $('vrtDevice').append(dev); else document.querySelector('#follPage .foll-vals').before(dev);
         readValues();
-        if (name === 'results') window.FollResults.render(); else if (name === 'drugs') window.FollDrugs.show(); else render();
+        if (name === 'results') window.FollResults.render(); else if (name === 'drugs') window.FollDrugs.show(); else if (name === 'vrt') window.FollVrt.show(); else render();
     }
     // Все точки одного меридиана
     function meridian(i) {
@@ -514,7 +521,7 @@
     }
 
     // Открыть точку из «Истории» по имени записи («Лф3 КИП …»)
-    async function open(pointName) {
+    async function open(pointName, s) {
         if (!(await load())) return;
         const zi = ZONES.findIndex(z => String(pointName).startsWith(z.p.n));
         if (zi >= 0) {
@@ -528,7 +535,7 @@
         const was = findOld(pointName);   // имя из старого раздела
         const code = was ? label(was) : String(pointName).split(' ')[0];
         data.meridians.forEach((m, i) => m.points.forEach((p, j) => {
-            if (m.code + p.n === code) { mode = 'meridian'; merIndex = i; index = j; side = 'l'; }
+            if (m.code + p.n === code) { mode = 'meridian'; merIndex = i; index = j; side = s === 'r' ? 'r' : 'l'; }
         }));
         buildList();
         setSection('measure');
@@ -599,5 +606,5 @@
     }
 
     init();
-    window.Foll = { show, open, isLegacy, PREFIX, target, fill, commit, next, meridian, sped, figure, bodyRead, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
+    window.Foll = { show, open, why, isLegacy, PREFIX, target, fill, commit, next, meridian, sped, figure, bodyRead, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
 })();

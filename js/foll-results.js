@@ -116,6 +116,25 @@
             tile('Разница сторон больше 5', asym) + tile('Падение стрелки', falls) + z;
     }
 
+    // Протокол сеткой, как в AlfaMain: справа налево и слева направо от кода меридиана
+    function grid() {
+        const ms = F.data().meridians, top = Math.max(...ms.flatMap(m => m.points.map(p => p.n)));
+        const nums = Array.from({ length: top }, (_, i) => i + 1);
+        const half = s => {
+            const order = s === 'r' ? nums : nums.slice().reverse(), word = s === 'r' ? 'Правая сторона' : 'Левая сторона';
+            const cell = (m, n) => {
+                const p = m.points.find(q => q.n === n);
+                if (!p) return '<td></td>';
+                const it = { m, p }, v = val(now, it), x = v[s], d = v['d' + s], w = old ? val(old, it)[s] : null;
+                const text = `${F.label(it)} ${s === 'l' ? 'Л' : 'П'}, ${s === 'r' && p.nameR ? p.nameR : p.name}: ${has(x) ? x + (d ? ', падение на ' + d : '') : 'не измерена'}${has(w) ? ', было ' + w : ''}`;
+                return `<td><button type="button" class="prot-cell${p.kip ? ' is-kip' : ''}${has(x) ? ' is-set' : ''}" data-code="${esc(F.label(it))}" data-side="${s}" title="${esc(text)}" aria-label="${esc(text)}"${has(x) ? ` style="background:${getFolColor(Math.round(x)).fill}"` : ' tabindex="-1"'}>${has(x) ? Math.round(x) : ''}${d ? '<i>↓</i>' : ''}</button></td>`;
+            };
+            const row = (code, cells) => { const c = `<th class="prot-code">${code}</th>`; return `<tr>${s === 'r' ? cells + c : c + cells}</tr>`; };
+            return `<table class="prot-half is-${s}"><caption>${word}</caption><thead>${row('', order.map(n => `<th>${n}</th>`).join(''))}</thead><tbody>${ms.map(m => row(esc(m.code), order.map(n => cell(m, n)).join(''))).join('')}</tbody></table>`;
+        };
+        return `<div class="prot">${half('r')}${half('l')}</div>`;
+    }
+
     function table() {
         const rows = [];
         F.zones().forEach(q => { const v = val(now, q); if (has(v[q.only])) rows.push([F.zoneName(q), '', q.only === 'l' ? v.l : null, q.only === 'r' ? v.r : null, v['d' + q.only], null, {}, F.zoneText(v[q.only])]); });
@@ -175,14 +194,19 @@
         if (mer < 0) mer = ms.map((m, i) => [m.points.filter(p => { const v = val(now, { m, p }); return has(v.l) || has(v.r); }).length, i]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
         $('resMer').innerHTML = ms.map((m, i) => `<option value="${i}"${i === mer ? ' selected' : ''}>${esc(m.code)} — ${esc(m.name)}</option>`).join('');
         $('resMerBars').innerHTML = bars(ms[mer].points.map(p => ({ m: ms[mer], p })));
+        $('resGrid').innerHTML = grid();
         $('resTable').innerHTML = table() + (window.FollDrugs?.table(day) || '');
     }
 
     function print() {
         const sheet = document.createElement('div');
-        sheet.id = 'printSheet';
         sheet.innerHTML = `<h1>Обследование по Фоллю</h1><p>${esc($('resUser').textContent)} · ${dateText(day)}${old ? ' · сравнение с ' + dateText(cmp) : ''}</p>` +
-            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${spedHtml() ? `<h2>Фигура SPED</h2><div class="res-sped">${spedHtml()}</div>` : ''}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
+            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${spedHtml() ? `<h2>Фигура SPED</h2><div class="res-sped">${spedHtml()}</div>` : ''}<h2>Протокол</h2>${grid()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
+        printSheet(sheet);
+    }
+    // Общая печать: белый лист вместо страницы
+    function printSheet(sheet) {
+        sheet.id = 'printSheet';
         document.body.append(sheet);
         document.body.classList.add('print-sheet');
         const done = () => { document.body.classList.remove('print-sheet'); sheet.remove(); };
@@ -194,7 +218,7 @@
         const c = el && el.closest('[data-code],[data-mer],[data-go],[data-body]');
         if (!c) return;
         if (c.dataset.body) { F.sped(c.dataset.body); return; }
-        if (c.dataset.code) F.open(c.dataset.code);
+        if (c.dataset.code) F.open(c.dataset.code, c.dataset.side);
         else F.meridian(c.dataset.go !== undefined ? +c.dataset.go : F.data().meridians.findIndex(m => m.code === c.dataset.mer));
     };
     $('resBody').addEventListener('click', e => go(e.target));
@@ -204,5 +228,5 @@
     $('resMer').addEventListener('change', e => { mer = +e.target.value; render(); });
     $('resPrint').addEventListener('click', print);
     if (window.Capacitor?.isNativePlatform?.()) $('resPrint').hidden = true;   // в приложении печати нет
-    window.FollResults = { render };
+    window.FollResults = { render, printSheet };
 })();

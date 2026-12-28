@@ -44,6 +44,7 @@
             if (e.phase === 'калибровка') { say('Калибровка готова. Разомкните электроды.', 'ok'); return; }
             if (!target) { target = window.Foll.target(); phase = ''; drop = null; }
             show(e.value);
+            if (target && target.vrt) window.FollVrt.live(target, e.value);
             if (e.phase !== phase) { if (e.phase === 'готово') beep(1175, .35); phase = e.phase; }
             const n = target ? target.text + ': ' : '', V = Math.round(e.plateau || 0);
             const t = {
@@ -68,7 +69,7 @@
             const text = r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), kind = r.drop ? 'warn' : 'ok';
             if (tg.blind) { const res = window.Foll.commit(tg, r.value, r.drop); say(res === true ? 'Принято: ' + r.value : res, res === true ? 'ok' : 'warn'); return; }
             if (!$('devNext').checked) {
-                say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. Нажмите «Записать» или измерьте ещё раз.' : tg.text + ': ' + (tg.drug ? window.FollDrugs.why(tg) : 'выбрали другую точку, значение не сохранено'), kind);
+                say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. ' + (tg.done || 'Нажмите «Записать» или измерьте ещё раз.') : tg.text + ': ' + window.Foll.why(tg), kind);
                 return;
             }
             const res = window.Foll.commit(tg, r.value, r.drop);
