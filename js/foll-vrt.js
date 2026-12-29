@@ -199,7 +199,7 @@
         if (!days.includes(day)) day = days[0] || '';
         $('vrtDay').innerHTML = days.map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${new Date(d).toLocaleDateString('ru-RU')}</option>`).join('');
         $('vrtDay').hidden = !days.length;
-        $('vrtPrint').hidden = !days.length || !!window.Capacitor?.isNativePlatform?.();
+        $('vrtPrint').hidden = !days.length || !window.FollResults.canPrint();
         $('vrtTable').innerHTML = day ? table(day, true) : '<p class="res-note">Записей пока нет.</p>';
     }
     function render() {
@@ -217,7 +217,7 @@
         const sheet = document.createElement('div');
         sheet.innerHTML = `<h1>Вегетативный резонансный тест по Шиммелю</h1><p>${esc(user().name)} · ${new Date(day).toLocaleDateString('ru-RU')}</p>${table(day, false)}` +
             '<p class="res-note">Шкала: показание прибора, умноженное на множитель точки. Показания электропунктуры не являются медицинским диагнозом.</p>';
-        window.FollResults.printSheet(sheet);
+        window.FollResults.printSheet(sheet, `Шиммель ${getActiveUser()?.name || ''} ${new Date(day).toLocaleDateString('ru-RU')}`.replace(/  +/g, ' '));
     }
 
     // ---------- События ----------

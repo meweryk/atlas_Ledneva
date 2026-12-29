@@ -211,16 +211,25 @@
         const sheet = document.createElement('div');
         sheet.innerHTML = `<h1>Обследование по Фоллю</h1><p>${esc($('resUser').textContent)} · ${dateText(day)}${old ? ' · сравнение с ' + dateText(cmp) : ''}</p>` +
             `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}<h2>Фигура человека</h2>${bodies()}<h2>Протокол</h2>${grid()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
-        printSheet(sheet);
+        printSheet(sheet, `Фолль ${$('resUser').textContent} ${dateText(day)}`);
     }
-    // Общая печать: белый лист вместо страницы
-    function printSheet(sheet) {
+    // Общая печать: белый лист вместо страницы. Имя становится именем файла PDF
+    const app = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.AtlasPrint : null;
+    let clean = null;
+    function printSheet(sheet, name) {
+        clean?.();
+        const title = document.title;
         sheet.id = 'printSheet';
         document.body.append(sheet);
         document.body.classList.add('print-sheet');
-        const done = () => { document.body.classList.remove('print-sheet'); sheet.remove(); };
-        window.addEventListener('afterprint', done, { once: true });
-        window.print();
+        document.title = name;
+        clean = () => { clean = null; document.body.classList.remove('print-sheet'); sheet.remove(); document.title = title; };
+        const end = () => clean?.();
+        if (app) { app.print({ name }).catch(e => showToast(e?.message || 'Не удалось открыть печать')).then(end); return; }
+        // Браузер телефона сообщает «напечатано», ещё готовя лист: убираем его при следующем касании страницы
+        const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        window.addEventListener(phone ? 'pointerdown' : 'afterprint', end, { once: true });
+        if (window.print) window.print(); else { end(); showToast('Этот браузер не умеет печатать. Откройте Атлас в Chrome.'); }
     }
 
     const go = el => {
@@ -237,6 +246,6 @@
     $('resCmp').addEventListener('change', e => { cmp = e.target.value; render(); });
     $('resMer').addEventListener('change', e => { mer = +e.target.value; render(); });
     $('resPrint').addEventListener('click', print);
-    if (window.Capacitor?.isNativePlatform?.()) $('resPrint').hidden = true;   // в приложении печати нет
-    window.FollResults = { render, printSheet };
+    if (window.Capacitor?.isNativePlatform?.() && !app) $('resPrint').hidden = true;
+    window.FollResults = { render, printSheet, canPrint: () => !window.Capacitor?.isNativePlatform?.() || !!app };
 })();
