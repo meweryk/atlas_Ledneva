@@ -1,7 +1,8 @@
 // Замер по логике AlfaMain: проводимость относительно замкнутых электродов × 99;
 // резкое падение — это снятие щупа, а не показание. Значение захватывается само на «плато».
 // Падение стрелки — по методическим рекомендациям: только ПОСЛЕ плато, больше чем на 5 единиц,
-// проверка занимает 2,5 секунды, само падение ждём не дольше 2 секунд. Скачок в начале касания падением не считается.
+// проверка занимает 2,5 секунды, само падение ждём не дольше 2 секунд.
+// Стрелка, которая секунду простояла и упала раньше полного плато, — тоже падение (hold). Скачок в начале касания падением не считается.
 class VollMeter {
     constructor({ onLive, onLock, onEnd }) {
         const no = () => {};
@@ -30,7 +31,8 @@ class VollMeter {
         const c = this.touch;
         if (u < 5) {
             // щуп сняли до плато, но значение уже держалось — записываем без оценки падения
-            if (c.quick !== null && (!c.lock || (c.quick > c.lock.u + 2 && !c.lock.drop))) this.capture(c.quick, t, 'быстро');
+            if (!c.lock && c.quick !== null && this.fell(c, c.quick, t, 'быстро')) { /* записано с падением */ }
+            else if (c.quick !== null && (!c.lock || (c.quick > c.lock.u + 2 && !c.lock.drop))) this.capture(c.quick, t, 'быстро');
             if (c.lock) { c.lock.peak = VollMeter.fix(c.peak); c.lock.end = Math.round(VollMeter.fix(c.last)); }
             this.touch = null; this.onEnd(c.lock); return;
         }
@@ -42,7 +44,9 @@ class VollMeter {
         c.smooth.push([t, s]); while (c.smooth[0][0] < t - 1500) c.smooth.shift();
         const w = c.smooth.map(d => d[1]), span = Math.max(...w) - Math.min(...w), m = VollMeter.mean(w), full = t - c.start >= 1900;
         const near = c.smooth.filter(d => d[0] > t - 700).map(d => d[1]);
-        if (!c.falling && s >= 20 && (c.lock || c.peak - s <= 15) && t - c.start > 1000 && Math.max(...near) - Math.min(...near) <= 3) c.quick = VollMeter.mean(near);
+        if (!c.falling && s >= 20 && (c.lock || c.hold || c.peak - s <= 15) && t - c.start > 1000 && Math.max(...near) - Math.min(...near) <= 3) c.quick = VollMeter.mean(near);
+        const sec = c.smooth.filter(d => d[0] > t - 1000).map(d => d[1]);
+        if (!c.lock && !c.falling && s >= 20 && t - c.start > 1500 && Math.max(...sec) - Math.min(...sec) <= 3) c.hold = Math.max(c.hold || 0, VollMeter.mean(sec));
         const steady = !c.falling && full && span <= (t - c.start > 5000 && !c.lock ? 4 : 2.5);
         const trend = w[w.length - 1] - w[0];
         let phase;
@@ -63,13 +67,22 @@ class VollMeter {
         }
         this.onLive({ value: VollMeter.fix(s), phase, plateau: c.lock ? VollMeter.fix(c.lock.u) : null, t });
         if (!steady) return;
-        if (!c.lock && (c.peak - m > 15 || m < 20)) return;   // щуп почти сняли, это не показание
+        if (!c.lock && (c.peak - m > 15 && !c.hold || m < 20)) return;   // щуп почти сняли, это не показание
+        if (!c.lock && this.fell(c, m, t, 'сам')) return;
         if (!c.lock || m > c.lock.u + 2) this.capture(m, t, 'сам');   // плато (или новое, более высокое)
     }
     // Пробел, как в AlfaMain
     manual(t) {
         const c = this.touch; if (!c || !c.smooth.length) return false;
         this.capture(c.smooth[c.smooth.length - 1][1], t, 'пробел'); return true;
+    }
+    // Стрелка держалась на hold и опустилась до u больше чем на 5 единиц ещё до захвата
+    fell(c, u, t, how) {
+        const low = Math.round(VollMeter.fix(u)), D = c.hold ? Math.round(VollMeter.fix(c.hold)) - low : 0;
+        if (D <= 5) return false;
+        this.capture(c.hold, t, how);
+        const L = c.lock; L.drop = D; L.value = L.low = low; L.dropAt = t; L.final = true;
+        this.onLock(L, false); return true;
     }
     capture(u, t, how) {
         const c = this.touch, first = !c.lock, r = c.lock || {};

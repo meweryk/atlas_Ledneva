@@ -175,7 +175,7 @@
     }
     function drawScheme() {
         const i = $('vrtScheme').value, s = i === '' ? null : SCHEMES[+i];
-        $('vrtHow').textContent = s ? s[2] : 'Выберите схему: появятся порядок и маркеры-фильтры. Схемы взяты из справки AlfaVRT.';
+        $('vrtHow').textContent = s ? s[2] : 'Выберите схему: появятся порядок и маркеры-фильтры.';
         $('vrtFilters').innerHTML = s ? s[1].map(n => `<button type="button" class="drug-chip" data-pick="${n}">${n}. ${esc(L().nameOf(n))}</button>`).join('') : '';
     }
     const mine = () => tests.filter(t => t.user === user()?.id);

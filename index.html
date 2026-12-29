@@ -170,6 +170,7 @@
     <div id="recordsList" class="list-group"></div>
     <div id="chartView" style="display: none;">
         <div id="chartDatePicker" class="chart-date-picker-wrap mb-2"></div>
+        <label class="chart-cmp" id="chartCmpRow">Сравнить <select class="form-select form-select-sm" id="chartCmp"></select></label>
         <div id="folChartContainer" class="chart-container"></div>
     </div>
 </div>
@@ -527,7 +528,7 @@
                             <div class="dev-tools">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="devConnect">Подключить прибор</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" id="devCal" title="Замкните электроды и нажмите">Калибровка</button>
-                                <label title="Без галочки значение остаётся в поле, пока вы не нажмёте «Записать»"><input type="checkbox" id="devNext"> записывать сразу<span class="dev-long"> и идти дальше</span></label>
+                                <label title="Запись через 3 секунды после снятия щупа. Без галочки значение остаётся в поле, пока вы не нажмёте «Записать»"><input type="checkbox" id="devNext"> записывать сразу<span class="dev-long"> и идти дальше</span></label>
                             </div>
                         </div>
                         <div class="foll-vals">
@@ -548,7 +549,7 @@
                             <button type="button" class="btn btn-sm btn-success" id="drugRecord">Записать вещество</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="drugScan" title="Какие ячейки заняты в приборе">Проверить память</button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" id="drugExport">Скачать список</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="drugImport" title="Файл mrkinf.txt из папки AlfaMain">Загрузить названия</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="drugImport" title="Файл mrkinf.txt со списком препаратов">Загрузить названия</button>
                             <input type="file" id="drugFile" accept=".txt,text/plain" hidden>
                             <button type="button" class="btn btn-sm btn-outline-danger" id="drugWipe">Стереть свои записи</button>
                         </div>
@@ -626,15 +627,15 @@
                     <div id="resBody">
                         <div class="res-stats" id="resStats"></div>
                         <div class="res-grid">
+                            <section class="res-card res-wide"><h2>Фигура человека</h2><div id="resSped"></div></section>
                             <section class="res-card"><h2>КИП на руках</h2><div id="resHands"></div></section>
                             <section class="res-card"><h2>КИП на ногах</h2><div id="resFeet"></div></section>
                             <div class="res-wide" id="resLegend"></div>
-                            <section class="res-card res-wide" id="resSpedCard" hidden><h2>Фигура SPED</h2><div class="res-sped" id="resSped"></div><p class="res-note">Цвет по шкале Фолля. Точки лимфы: Лф8 голова, Лф7 туловище и руки, Лф1 ноги, Лф4 контур вокруг фигуры. Нажмите на зону, чтобы измерить точку.</p></section>
-                            <section class="res-card"><h2>Путь обследования</h2><p class="res-note">Порядок как у «лоцмана» AlfaMain: сначала самые низкие КИП. Нажмите, чтобы измерить все точки меридиана.</p><ol class="res-pilot" id="resPilot"></ol></section>
+                            <section class="res-card"><h2>Путеводитель</h2><p class="res-note">Что измерить дальше: сначала самые низкие КИП. Нажмите, чтобы измерить все точки меридиана.</p><ol class="res-pilot" id="resPilot"></ol></section>
                             <section class="res-card"><h2>Один меридиан</h2><select class="form-select form-select-sm mb-2" id="resMer" aria-label="Меридиан"></select><div id="resMerBars"></div></section>
                             <section class="res-card"><h2>Суточный круг меридианов</h2><div id="resClock"></div></section>
                             <section class="res-card"><h2>Пять элементов</h2><div id="resPenta"></div><p class="res-note">Среднее по КИП. Сплошные стрелки: порождение, пунктирные: контроль.</p></section>
-                            <section class="res-card res-wide"><h2>Протокол</h2><div id="resGrid"></div><p class="res-note">Сетка как в AlfaMain: по строкам меридианы, по столбцам номера точек. Рамкой выделены КИП. Нажмите на клетку, чтобы измерить точку.</p><div class="res-scroll" id="resTable"></div></section>
+                            <section class="res-card res-wide"><h2>Протокол</h2><div id="resGrid"></div><p class="res-note">По строкам меридианы, по столбцам номера точек. Рамкой выделены КИП. Нажмите на клетку, чтобы измерить точку.</p><div class="res-scroll" id="resTable"></div></section>
                         </div>
                     </div>
                 </div>
@@ -660,7 +661,7 @@
                     <summary><i class="bi bi-pc-display"></i> Прибор к компьютеру, USB-кабель</summary>
                     <p>Нужны Windows, браузер Chrome или Edge и программа Pribor_Foll.exe: она передаёт показания с прибора на сайт.</p>
                     <ol>
-                        <li>Подключите прибор кабелем к USB компьютера. Закройте AlfaMain и AlfaVRT: прибором может пользоваться одна программа.</li>
+                        <li>Подключите прибор кабелем к USB компьютера. Закройте другие программы прибора: им может пользоваться одна программа.</li>
                         <li>Запустите Pribor_Foll.exe и не закрывайте её окно. Она сама откроет Атлас.</li>
                         <li>Нажмите «Подключить прибор». Если браузер спросит про доступ к приложениям на устройстве, разрешите.</li>
                         <li>Замкните электроды и нажмите «Калибровка». Она действует до конца дня.</li>
@@ -678,12 +679,12 @@
                 </details>
                 <details data-help-item="touch">
                     <summary><i class="bi bi-hand-index"></i> Как мерить с подключённым прибором</summary>
-                    <p>Подходит прибор, который работает с AlfaMain и AlfaVRT. С другим прибором вводите числа вручную.</p>
+                    <p>Подключается прибор «Biotester» (NMatrix USB). С другим прибором вводите числа вручную.</p>
                     <ol>
                         <li>Выберите точку и сторону. Один электрод человек держит в руке, щупом коснитесь точки.</li>
                         <li>Держите с ровным нажимом. Первый сигнал: показание установилось. Подождите второго, за это время проверяется падение стрелки.</li>
                         <li>Уберите щуп, число останется в поле. Нажмите «Записать» или измерьте ещё раз.</li>
-                        <li>С галочкой «записывать сразу» замер сохраняется сам и открывается следующая точка.</li>
+                        <li>С галочкой «записывать сразу» замер сохраняется сам и открывается следующая точка, когда щуп убран 3 секунды. Не попали в точку — верните щуп раньше: она измерится заново.</li>
                     </ol>
                 </details>
                 <details data-help-item="scale">
