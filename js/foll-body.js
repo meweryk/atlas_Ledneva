@@ -36,5 +36,35 @@
         return `<svg class="foll-body" viewBox="0 0 240 312" role="group" aria-label="Фигура человека по точкам лимфатического меридиана">${zones}${chosen}${nums}` +
             '<text class="foll-note" x="4" y="16" style="text-anchor:start">правая</text><text class="foll-note" x="236" y="16" style="text-anchor:end">левая</text></svg>';
     }
-    window.FollBody = { draw, ORDER, ZONE };
+    const svg = (label, inner) => `<svg class="foll-body" viewBox="0 0 240 312" role="group" aria-label="${label}">${inner}` +
+        '<text class="foll-note" x="4" y="16" style="text-anchor:start">правая</text><text class="foll-note" x="236" y="16" style="text-anchor:end">левая</text></svg>';
+    const half = (n, side, cls, style) => `<path class="${cls}" d="${PATH[n]}"${side === 'r' ? ' transform="matrix(-1 0 0 1 240 0)"' : ''}${style ? ` style="${style}"` : ''}/>`;
+    const badge = (x, y, text, color) => `<rect class="body-badge" x="${x - 21}" y="${y - 11}" width="42" height="22" rx="7"${color ? ` style="stroke:${color}"` : ''}/><text class="body-num" x="${x}" y="${y + 4.5}">${text}</text>`;
+    const link = (attrs, title, inner) => `<g class="body-link" ${attrs} tabindex="0" role="button" aria-label="${title}"><title>${title}</title>${inner}</g>`;
+
+    // Руки и ноги слева и справа: среднее по измеренным КИП. read(part, side) → { v, falls, code, title }
+    function limbs(read) {
+        let s = half(8, 'r', 'body-plain') + half(8, 'l', 'body-plain'), nums = '';
+        ['r', 'l'].forEach(side => [['hand', 7], ['foot', 1]].forEach(([part, n]) => {
+            const q = read(part, side), c = has(q.v) ? getFolColor(Math.round(q.v)) : null, x = side === 'l' ? NUM[n][0] : 240 - NUM[n][0];
+            const shape = half(n, side, 'body-zone', c ? 'fill:' + c.fill : '');
+            s += q.code ? link(`data-code="${q.code}" data-side="${side}"`, q.title, shape) : `<g><title>${q.title}</title>${shape}</g>`;
+            nums += `<text class="body-num" x="${x}" y="${NUM[n][1]}">${has(q.v) ? Math.round(q.v) : '–'}</text>` + (q.falls ? `<text class="body-num is-drop" x="${x}" y="${NUM[n][1] + 13}">↓×${q.falls}</text>` : '');
+        }));
+        return svg('Средние показания рук и ног', s + nums);
+    }
+
+    // Замеры между электродами. read(i) → { v, d, color, name, note }, i: рука–рука, нога–нога, левая, правая сторона
+    const WAY = [['M53 184 L84 108 L156 108 L187 184', 120, 108], ['M100 284 L111 196 L129 196 L140 284', 120, 208],
+        ['M197 188 C214 222 198 268 156 288', 203, 246], ['M43 188 C26 222 42 268 84 288', 37, 246]];
+    function zones(read) {
+        let s = ORDER.slice(1).map(n => half(n, 'r', 'body-plain') + half(n, 'l', 'body-plain')).join('');
+        WAY.forEach(([d, x, y], i) => {
+            const q = read(i), on = has(q.v);
+            s += link(`data-zone="${i}"`, `${q.name}: ${on ? q.v + ', ' + q.note + (q.d ? ', падение на ' + q.d : '') : 'не измерено, нажмите, чтобы измерить'}`,
+                `<path class="body-way${on ? '' : ' is-none'}" d="${d}"${on ? ` style="stroke:${q.color}"` : ''}/>` + badge(x, y, on ? q.v + (q.d ? '↓' : '') : '–', on ? q.color : ''));
+        });
+        return svg('Замеры рука–рука, нога–нога, левая и правая сторона', s);
+    }
+    window.FollBody = { draw, limbs, zones, ORDER, ZONE };
 })();

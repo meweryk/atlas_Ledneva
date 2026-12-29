@@ -39,10 +39,42 @@
         } catch (e) { /* без звука */ }
     }
 
+    // «Записывать сразу»: точка записывается и сменяется, только когда щупа нет WAIT мс.
+    // Вернули щуп раньше — та же точка меряется заново, остаётся последнее показание.
+    const WAIT = 3000;
+    let held = null, tick = 0;   // held = { tg, r } — показание ждёт записи
+    const about = r => r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : '');
+    function unhold() { clearInterval(tick); held = null; }
+    function arm() {
+        clearInterval(tick);
+        const until = performance.now() + WAIT, { tg, r } = held;
+        const left = () => {
+            const s = Math.ceil((until - performance.now()) / 1000);
+            if (s <= 0) { flush(); return; }
+            say(`${tg.text}: ${about(r)}. Запишу через ${s} с. Не попали в точку — коснитесь ещё раз.`, r.drop ? 'warn' : 'ok');
+        };
+        left(); tick = setInterval(left, 200);
+    }
+    function flush() {
+        const { tg, r } = held;
+        unhold();
+        const res = window.Foll.commit(tg, r.value, r.drop);
+        if (res !== true) { say(res, 'warn'); return; }
+        beep(660, .15);
+        say(tg.text + ': записано ' + about(r), r.drop ? 'warn' : 'ok');
+        window.Foll.next(tg);
+    }
+    // Касание отменено (связь, вкладка): ждущее показание всё равно записываем
+    function dropTouch() { const was = M.touch; M.touch = null; target = null; if (held && was) arm(); }
+
     const M = new window.VollMeter({
         onLive(e) {
             if (e.phase === 'калибровка') { say('Калибровка готова. Разомкните электроды.', 'ok'); return; }
-            if (!target) { target = window.Foll.target(); phase = ''; drop = null; }
+            if (!target) {
+                target = window.Foll.target(); phase = ''; drop = null;
+                // другая точка — прежнюю записываем, не дожидаясь срока; та же — отсчёт останавливаем
+                if (held) { if (target && target.p === held.tg.p && target.side === held.tg.side) clearInterval(tick); else { const t = target; flush(); target = t; } }
+            }
             show(e.value);
             if (target && target.vrt) window.FollVrt.live(target, e.value);
             if (e.phase !== phase) { if (e.phase === 'готово') beep(1175, .35); phase = e.phase; }
@@ -63,19 +95,19 @@
         onEnd(r) {
             $('devFill').style.width = '0';
             const tg = target; target = null;
+            if (!r && held) { show(held.r.value); arm(); return; }   // щуп соскользнул, нового показания нет
             if (!r) { show(null); say(M.K ? 'Готов. Коснитесь точки щупом.' : ''); return; }
             show(r.value);
             if (!tg) return;
-            const text = r.value + (r.drop ? ', падение на ' + r.drop + ' (было ' + r.first + ')' : ''), kind = r.drop ? 'warn' : 'ok';
+            const text = about(r), kind = r.drop ? 'warn' : 'ok';
             if (tg.blind) { const res = window.Foll.commit(tg, r.value, r.drop); say(res === true ? 'Принято: ' + r.value : res, res === true ? 'ok' : 'warn'); return; }
             if (!$('devNext').checked) {
                 say(window.Foll.fill(tg, r.value, r.drop) ? tg.text + ': ' + text + '. ' + (tg.done || 'Нажмите «Записать» или измерьте ещё раз.') : tg.text + ': ' + window.Foll.why(tg), kind);
                 return;
             }
+            if (tg.p) { window.Foll.fill(tg, r.value, r.drop); held = { tg, r }; arm(); return; }
             const res = window.Foll.commit(tg, r.value, r.drop);
-            if (res !== true) { say(res, 'warn'); return; }
-            say(tg.text + ': записано ' + text, kind);
-            window.Foll.next(tg);
+            say(res === true ? tg.text + ': записано ' + text : res, res === true ? kind : 'warn');
         }
     });
 
@@ -100,10 +132,10 @@
     function onRaw(v) {
         if (grab) { grab.push(v); return; }
         if (visible() && !$('follDialog').open) M.push(v, performance.now());
-        else if (M.touch) { M.touch = null; target = null; }   // ушли со вкладки — замер отменён
+        else if (M.touch) dropTouch();   // ушли со вкладки — замер отменён
     }
     function onState(on, why) {
-        online = on; target = null; M.touch = null; paint(); window.FollDrugs?.state(online);
+        online = on; dropTouch(); paint(); window.FollDrugs?.state(online);
         if (online) ready(); else { show(null); say(why, 'warn'); }
     }
     const WHY = {
@@ -130,10 +162,10 @@
         es = new EventSource(URL_);
         say('Соединяюсь… Если браузер спросит про доступ к приложениям на устройстве, разрешите.');
         es.onmessage = e => onRaw(+e.data);
-        es.addEventListener('state', e => onState(e.data === 'on', 'Прибор не найден. Проверьте кабель и закройте AlfaMain и AlfaVRT.'));
+        es.addEventListener('state', e => onState(e.data === 'on', 'Прибор не найден. Проверьте кабель и закройте другие программы прибора.'));
         es.onerror = () => {
             if (online) window.FollDrugs?.state(false);
-            online = false; target = null; M.touch = null; paint(); show(null);
+            online = false; dropTouch(); paint(); show(null);
             say('Нет связи. Запустите Pribor_Foll.exe на этом компьютере.', 'warn');
             access().then(a => {
                 if (online || !box.classList.contains('is-on')) return;
@@ -149,7 +181,7 @@
         clearTimeout(timer);
         if (online) window.FollDrugs?.state(false);
         if (es) es.close();
-        es = null; online = false; target = null; M.touch = null; show(null); say(''); paint();
+        es = null; online = false; show(null); say(''); dropTouch(); paint();
     }
 
     $('devConnect').addEventListener('click', () => {
@@ -160,7 +192,10 @@
     });
     $('devHold').addEventListener('click', () => { if (M.touch) M.manual(performance.now()); else say('Сначала коснитесь точки щупом.', 'warn'); });
     $('devNext').checked = get('auto') === '1';
-    $('devNext').addEventListener('change', e => put('auto', e.target.checked ? '1' : '0'));
+    $('devNext').addEventListener('change', e => {
+        put('auto', e.target.checked ? '1' : '0');
+        if (held && !e.target.checked) { const { tg } = held; unhold(); say(tg.text + ': нажмите «Записать» или измерьте ещё раз.'); }
+    });
     // Пробел во время касания фиксирует значение, как в AlfaMain
     document.addEventListener('keydown', e => {
         if (e.code !== 'Space' || !M.touch || !visible()) return;
@@ -178,7 +213,7 @@
     let grab = null;
     const toScale = c => window.VollMeter.fix(Math.min(99, c / M.K * 99));
     async function samples(ms) {
-        M.touch = null; target = null; grab = [];
+        dropTouch(); grab = [];
         await new Promise(r => setTimeout(r, ms));
         const a = grab; grab = null;
         return a.length < 5 ? null : a.map(raw => toScale(100000 / raw));
@@ -187,7 +222,7 @@
     // Команды ячейкам памяти (раздел «Препараты»)
     async function cmd(op, cells) {
         if (!online) return { ok: false, error: 'прибор не подключён' };
-        M.touch = null; target = null;
+        dropTouch();
         if (usb) {
             try { return JSON.parse((await usb.cmd({ op, cells: cells.join(',') })).json); } catch (e) { return { ok: false, error: e?.message || 'команда не выполнена' }; }
         }
@@ -197,6 +232,6 @@
         } catch (e) { /* ниже */ }
         return { ok: false, error: 'программа прибора не выполнила команду. Нужна Pribor_Foll.exe версии 1.9 или новее' };
     }
-    window.FollDevice = { cmd, sample, samples, calibrated: () => !!M.K, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
+    window.FollDevice = { unhold, cmd, sample, samples, calibrated: () => !!M.K, online: () => online, resume() { if (get('on') === '1' && !es) connect(); } };
     paint();
 })();

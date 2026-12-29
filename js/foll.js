@@ -312,6 +312,7 @@
     // Фигура по показаниям: read подходит и «Замерам», и «Результатам»
     const bodyRead = map => (n, s) => { const m = lymph(), v = map[recName({ m, p: m.points.find(p => p.n === n) })] || {}; return { v: v[s], d: v['d' + s] }; };
     const figure = (map, pick) => window.FollBody.draw(bodyRead(map), pick);
+    function zone(i) { mode = 'zone'; index = i; buildList(); setSection('measure'); }
     function sped(id) {
         mode = 'sped'; buildList();
         index = Math.max(0, list.findIndex(it => it.p.n === parseInt(id, 10)));
@@ -396,7 +397,7 @@
                 const n = val?.[s];
                 if (n === null || n === undefined) return '';
                 const c = colorOf(it, Math.round(n));
-                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${it.p.zone ? '' : s === 'l' ? 'Л ' : 'П '}${esc(n)}${val['d' + s] ? '↓' : ''}</span>`;
+                return `<span class="foll-chip" style="border-color:${c ? tone(c) : '#999'}">${it.p.zone ? '' : s === 'l' ? 'Л ' : 'П '}${esc(n)}${val['d' + s] ? `<i class="is-fall">↓${esc(val['d' + s])}</i>` : ''}</span>`;
             };
             return `<button type="button" class="foll-row${i === index ? ' active' : ''}" data-i="${i}"${i === index ? ' aria-current="true"' : ''}>` +
                 `<b${it.p.zone ? ' class="is-zone"' : ''}>${esc(it.p.zone ? zoneName(it) : label(it))}</b><span>${it.p.zone ? '' : esc(nameOf(it, side))}</span>${it.p.zone ? chip(it.only) : chip('l') + chip('r')}</button>`;
@@ -489,29 +490,34 @@
         const measurements = { elediya: e, folLeft: l, folRight: r, saved: true };
         // Падение стрелки остаётся, пока само показание не исправили вручную
         const was = values[recName(cur)] || {};
-        const dl = drops.l && drops.l.v === l ? drops.l.d : was.l === l ? was.dl : null;
-        const dr = drops.r && drops.r.v === r ? drops.r.d : was.r === r ? was.dr : null;
+        const dl = drops.l && drops.l.p === cur.p && drops.l.v === l ? drops.l.d : was.l === l ? was.dl : null;
+        const dr = drops.r && drops.r.p === cur.p && drops.r.v === r ? drops.r.d : was.r === r ? was.dr : null;
         if (dl) measurements.dropLeft = dl;
         if (dr) measurements.dropRight = dr;
         drops = {};
+        if (auto !== true) window.FollDevice?.unhold();   // записали сами, не дожидаясь прибора
+        if (!store(cur, measurements)) return;
+        readValues();
+        render();
+        showToast(`${label(cur)}: показания записаны`);
+        if (auto !== true) step(1);   // записали кнопкой — сразу следующая точка с чистыми полями
+        return true;
+    }
+    function store(cur, measurements) {
         let id = values[recName(cur)]?.id;
         if (!id) {
             const rec = addRecord({
                 pointName: recName(cur), pathologyName: recPath(cur),
                 dispersion: cur.p.zone ? 'Замер по зонам' : `${data.views[cur.p.view].limb}: ${cur.p.loc || data.views[cur.p.view].side}`
             });
-            if (!rec) return;
+            if (!rec) return false;
             id = rec.id;
         }
         const h = loadHistory();
         const rec = h.records.find(x => x.id === id);
-        if (!rec) return;
+        if (!rec) return false;
         rec.measurements = measurements;
         saveHistory(h);
-        readValues();
-        render();
-        showToast(`${label(cur)}: показания записаны`);
-        if (auto !== true) step(1);   // записали кнопкой — сразу следующая точка с чистыми полями
         return true;
     }
 
@@ -521,7 +527,7 @@
     const here = t => list[index] && list[index].p === t.p && side === t.side;
     const drugs = () => section === 'drugs';
     // Проверка вслепую идёт поверх «Препаратов» и «Шиммеля», её касания забирает foll-drugs.js
-    const target = () => drugs() || window.FollDrugs.blind() ? window.FollDrugs.target() : section === 'vrt' ? window.FollVrt.target() : (drops = {}, list.length) ? { p: list[index].p, side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
+    const target = () => drugs() || window.FollDrugs.blind() ? window.FollDrugs.target() : section === 'vrt' ? window.FollVrt.target() : list.length ? { p: list[index].p, it: list[index], side, text: isZone() ? zoneName(list[index]) : `${label(list[index])} ${side === 'l' ? 'Л' : 'П'}` } : null;
     // Поймано значение: показываем в поле
     function fill(t, value, drop) {
         if (t.drug) return drugs() && window.FollDrugs.fill(t, value, drop);
@@ -529,16 +535,27 @@
         if (!here(t)) return false;
         $(FIELD[t.side]).value = value;
         paintInput($(FIELD[t.side]));
-        drops[t.side] = { v: value, d: drop || null };
+        drops[t.side] = { p: t.p, v: value, d: drop || null };
         return true;
     }
     // Щуп убрали, включена автоматическая запись. Возвращает true или причину, почему не записано
     function commit(t, value, drop) {
         if (t.drug) return window.FollDrugs.commit(t, value, drop);
         if (t.vrt) return section === 'vrt' ? window.FollVrt.commit(t, value) : 'Раздел закрыли, не записано.';
-        if (!here(t)) { drops = {}; return `${t.text}: во время замера выбрали другую точку, не записано`; }
+        const user = typeof getActiveUser === 'function' && getActiveUser();
+        if (!here(t)) {
+            // уже выбрали другую точку: пишем за той, которую мерили, поля на экране не трогаем
+            if (!user) return `${t.text}: не записано, добавьте пользователя на вкладке «История».`;
+            readValues();
+            const w = values[recName(t.it)] || {}, get = s => s === t.side ? [value, drop] : [w[s] ?? null, w['d' + s]];
+            const [l, dl] = get('l'), [r, dr] = get('r');
+            if (!store(t.it, { elediya: w.e ?? null, folLeft: l, folRight: r, saved: true, ...(dl ? { dropLeft: dl } : {}), ...(dr ? { dropRight: dr } : {}) })) return `${t.text}: не записано`;
+            readValues();
+            if (section === 'results') window.FollResults.render();
+            return true;
+        }
         fill(t, value, drop);
-        if (!(typeof getActiveUser === 'function' && getActiveUser())) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
+        if (!user) return 'Значение в поле. Чтобы записать, добавьте пользователя на вкладке «История».';
         return save(true) === true || 'Значение в поле, но не записано. Проверьте остальные поля.';
     }
     const next = t => { if (!t.drug && !t.vrt && here(t)) step(1); };
@@ -655,7 +672,7 @@
         $('follMapClose').addEventListener('click', () => $('follDialog').close());
         $('follDialog').addEventListener('click', e => { if (e.target === e.currentTarget) $('follDialog').close(); });
         ['follValL', 'follValR'].forEach(id => {
-            $(id).addEventListener('input', e => paintInput(e.target));
+            $(id).addEventListener('input', e => { paintInput(e.target); window.FollDevice?.unhold(); });   // правят вручную — прибор не перезаписывает
             $(id).addEventListener('focus', e => { const s = id === 'follValL' ? 'l' : 'r'; if (s !== side) { const t = e.target.value; side = s; const keep = [$('follValL').value, $('follValR').value, $('follValE').value]; render(); [$('follValL').value, $('follValR').value, $('follValE').value] = keep; paintInput($('follValL')); paintInput($('follValR')); e.target.value = t; } });
             $(id).addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
         });
@@ -668,5 +685,5 @@
     }
 
     init();
-    window.Foll = { show, open, why, isLegacy, PREFIX, target, fill, commit, next, meridian, sped, figure, bodyRead, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
+    window.Foll = { show, load, colorOf, findOld, open, why, isLegacy, PREFIX, target, fill, commit, next, meridian, sped, zone, figure, bodyRead, data: () => data, values: valuesOf, days, recName, label, tone, zones: () => ZONES, zoneName, zoneText, measuring: () => section !== 'results' };
 })();

@@ -2,7 +2,7 @@
    foll-results.js — раздел «Результаты» вкладки «Фолль».
    Всё считается из «Истории» активного пользователя за выбранный день:
    КИП слева и справа, круг меридианов, пять элементов, путь
-   обследования («лоцман»), один меридиан, протокол и печать.
+   обследования («путеводитель»), один меридиан, протокол и печать.
    ============================================================ */
 (function () {
     'use strict';
@@ -17,19 +17,20 @@
     const CLOCK = ['Жп', 'Пе', 'Ле', 'Тл', 'Же', 'Сп', 'Се', 'Тн', 'Мп', 'По', 'Кр', 'Энд'];
     const SHORT = { 'Жп': 'Жёлчный пузырь', 'Пе': 'Печень', 'Ле': 'Лёгкие', 'Тл': 'Толстая кишка', 'Же': 'Желудок', 'Сп': 'Селезёнка', 'Се': 'Сердце', 'Тн': 'Тонкая кишка', 'Мп': 'Мочевой пузырь', 'По': 'Почки', 'Кр': 'Перикард', 'Энд': 'Эндокринная' };
     const ELEMENTS = [['Огонь', ['Се', 'Тн', 'Кр', 'Энд']], ['Земля', ['Сп', 'Же']], ['Металл', ['Ле', 'Тл']], ['Вода', ['По', 'Мп']], ['Дерево', ['Пе', 'Жп']]];
-    // Эти меридианы «лоцман» AlfaMain не ведёт
+    // Эти меридианы путеводитель не ведёт
     const NO_PILOT = ['Од', 'Алл', 'Стд', 'Ко', 'Жд'];
 
     let day = null, cmp = '', mer = -1, now = {}, old = null;
 
     const val = (map, it) => map[F.recName(it)] || {};
     const kips = () => F.data().meridians.flatMap(m => m.points.filter(p => p.kip).map(p => ({ m, p })));
+    const others = () => F.data().meridians.flatMap(m => m.points.filter(p => !p.kip).map(p => ({ m, p })));
     const color = v => { const c = getFolColor(Math.round(v)); return c ? F.tone(c) : '#9fb3b5'; };
     const dateText = d => new Date(d).toLocaleDateString('ru-RU');
 
     // ---------- Полосы влево и вправо от подписи ----------
     function bars(items) {
-        const W = 340, rowH = 19, mid = 46, half = (W - mid) / 2, len = half - 26, top = 16, H = top + items.length * rowH + 4;
+        const W = 340, rowH = 19, mid = 46, half = (W - mid) / 2, len = half - 40, top = 16, H = top + items.length * rowH + 4;
         const L = half, R = half + mid, x = v => v / 100 * len;
         let s = `<svg class="res-bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Показания слева и справа">`;
         [[L, -1], [R, 1]].forEach(([o, d]) => {
@@ -47,7 +48,7 @@
                 if (has(v[k])) {
                     const n = x(Math.min(100, v[k]));
                     s += `<rect x="${d < 0 ? o - n : o}" y="${y}" width="${n}" height="${h}" rx="3" fill="${color(v[k])}"/>` +
-                        `<text class="res-num" x="${o + d * (Math.max(n, has(w[k]) ? x(w[k]) : 0) + 5)}" y="${y + 9.5}" text-anchor="${d < 0 ? 'end' : 'start'}">${esc(v[k])}${v['d' + k] ? '↓' : ''}</text>`;
+                        `<text class="res-num" x="${o + d * (Math.max(n, has(w[k]) ? x(w[k]) : 0) + 5)}" y="${y + 9.5}" text-anchor="${d < 0 ? 'end' : 'start'}">${esc(v[k])}${v['d' + k] ? `<tspan class="res-fall"> ↓${esc(v['d' + k])}</tspan>` : ''}</text>`;
                 }
                 if (has(w[k])) s += `<rect class="res-old" x="${o + d * x(w[k]) - 1.25}" y="${y - 2}" width="2.5" height="${h + 4}"/>`;
             });
@@ -109,11 +110,11 @@
     function stats(all) {
         const v = all.map(it => val(now, it)), n = v.filter(x => has(x.l)).length + v.filter(x => has(x.r)).length;
         const l = avg(v.map(x => x.l).filter(has)), r = avg(v.map(x => x.r).filter(has));
-        const asym = v.filter(x => has(x.l) && has(x.r) && Math.abs(x.l - x.r) > 5).length, falls = v.filter(x => x.dl).length + v.filter(x => x.dr).length;
+        const asym = v.filter(x => has(x.l) && has(x.r) && Math.abs(x.l - x.r) > 5).length, falls = all.concat(others()).flatMap(it => { const x = val(now, it), c = F.label(it); return [x.dl && c + ' Л', x.dr && c + ' П'].filter(Boolean); });
         const tile = (t, x, note) => `<div class="res-tile"><span>${t}</span><b>${x}</b>${note ? `<i>${note}</i>` : ''}</div>`;
         const z = F.zones().filter(q => has(val(now, q)[q.only])).map(q => tile(esc(F.zoneName(q)), val(now, q)[q.only] + (val(now, q)['d' + q.only] ? '↓' : ''), F.zoneText(val(now, q)[q.only]))).join('');
         return tile('Измерено КИП', `${n} из ${all.length * 2}`) + tile('Среднее слева', l === null ? '–' : Math.round(l)) + tile('Среднее справа', r === null ? '–' : Math.round(r)) +
-            tile('Разница сторон больше 5', asym) + tile('Падение стрелки', falls) + z;
+            tile('Разница сторон больше 5', asym) + tile('Падение стрелки', falls.length, esc(falls.slice(0, 4).join(', ')) + (falls.length > 4 ? '…' : '')) + z;
     }
 
     // Протокол сеткой, как в AlfaMain: справа налево и слева направо от кода меридиана
@@ -142,21 +143,31 @@
             const it = { m, p }, v = val(now, it);
             if (has(v.l) || has(v.r) || has(v.e)) rows.push([F.label(it), p.name, v.l, v.r, v.dl, v.dr, old ? val(old, it) : {}, '', v.e]);
         }));
-        const num = (v, d) => has(v) ? esc(v) + (d ? ` <span title="падение стрелки">↓${esc(d)}</span>` : '') : '–';
+        const num = (v, d) => has(v) ? esc(v) + (d ? ` <span class="res-fall" title="падение стрелки">↓${esc(d)}</span>` : '') : '–';
         return `<table class="res-table"><thead><tr><th>Точка</th><th>Название</th><th>Л</th><th>П</th>${old ? '<th>Было Л</th><th>Было П</th>' : ''}<th>Примечание</th></tr></thead><tbody>` +
             rows.map(([c, n, l, r, dl, dr, w, z, e]) => `<tr><td><b>${esc(c)}</b></td><td>${esc(n)}</td><td>${num(l, dl)}</td><td>${num(r, z ? dl : dr)}</td>${old ? `<td>${num(w.l, w.dl)}</td><td>${num(w.r, w.dr)}</td>` : ''}` +
                 `<td>${[z, has(l) && has(r) && Math.abs(l - r) > 5 ? 'разница сторон ' + Math.round(Math.abs(l - r)) : '', has(e) ? 'Эледия ' + esc(e) : ''].filter(Boolean).join(', ')}</td></tr>`).join('') + '</tbody></table>';
     }
 
-    // Фигура SPED: показывается, если измерена хотя бы одна из её точек; при сравнении — две
-    function spedHtml() {
-        const any = map => { const r = F.bodyRead(map); return window.FollBody.ORDER.some(n => has(r(n, 'l').v) || has(r(n, 'r').v)); };
-        if (!any(now)) return '';
-        const one = (map, d) => `<figure>${F.figure(map)}<figcaption>${dateText(d)}</figcaption></figure>`;
-        return (old && any(old) ? one(old, cmp) : '') + one(now, day);
+    // Фигуры человека: руки и ноги по КИП, зоны между электродами, SPED. При сравнении сверху прежний день
+    function limb(map, part, s) {
+        const word = (part === 'hand' ? 'рука' : 'стопа') + (s === 'l' ? ', левая' : ', правая');
+        const got = kips().filter(it => /^hand/.test(it.p.view) === (part === 'hand') && has(val(map, it)[s]));
+        if (!got.length) return { v: null, title: word + ': КИП не измерены' };
+        const v = avg(got.map(it => val(map, it)[s])), off = it => Math.abs(val(map, it)[s] - 57), far = got.reduce((a, b) => off(b) > off(a) ? b : a);
+        return { v, falls: got.filter(it => val(map, it)['d' + s]).length, code: esc(F.label(far)), title: esc(`${word}: среднее ${Math.round(v)} по ${got.length} КИП. Дальше всех от нормы ${F.label(far)}: ${val(map, far)[s]}`) };
     }
+    function figures(map) {
+        const zone = i => { const q = F.zones()[i], w = val(map, q), v = w[q.only]; return { v, d: w['d' + q.only], name: esc(F.zoneName(q)), note: has(v) ? F.zoneText(v) : '', color: has(v) ? F.colorOf(q, v).fill : '' }; };
+        const fig = (svg, title, note) => `<figure>${svg}<figcaption><b>${title}</b><span>${note}</span></figcaption></figure>`;
+        const read = F.bodyRead(map), sped = window.FollBody.ORDER.some(n => has(read(n, 'l').v) || has(read(n, 'r').v)), zoned = F.zones().some((q, i) => has(zone(i).v));
+        return fig(window.FollBody.limbs((p, s) => limb(map, p, s)), 'Руки и ноги', 'среднее по КИП, норма 49–65. ↓×2 — два падения стрелки') +
+            fig(window.FollBody.zones(zone), 'Рука–рука, нога–нога, стороны', zoned ? 'норма 80–88' : 'не измерено. Нажмите на линию, чтобы измерить') +
+            fig(F.figure(map), 'SPED, точки лимфы', sped ? 'Лф8 голова, Лф7 туловище, Лф1 ноги, Лф4 контур' : 'не измерено. Нажмите на фигуру, чтобы измерить');
+    }
+    const bodies = () => (old ? `<h3>${dateText(cmp)}</h3><div class="res-sped">${figures(old)}</div><h3>${dateText(day)}</h3>` : '') + `<div class="res-sped">${figures(now)}</div>`;
 
-    const legend = () => `<div class="res-legend"><span><i class="is-norm"></i>норма 49–65</span><span>↓ было падение стрелки</span><span><b class="is-diff">Код</b> разница сторон больше 5</span>${old ? '<span><i class="is-old"></i>' + dateText(cmp) + '</span>' : ''}</div>`;
+    const legend = () => `<div class="res-legend"><span><i class="is-norm"></i>норма 49–65</span><span><b class="res-fall">↓8</b> падение стрелки, на сколько</span><span><b class="is-diff">Код</b> разница сторон больше 5</span>${old ? '<span><i class="is-old"></i>' + dateText(cmp) + '</span>' : ''}</div>`;
 
     function render() {
         const user = typeof getActiveUser === 'function' ? getActiveUser() : null;
@@ -186,9 +197,7 @@
         $('resPenta').innerHTML = pentagram();
         const way = pilot();
         $('resPilot').innerHTML = way.length ? way.map((w, k) => `<li><button type="button" class="res-way" data-go="${w.i}"><b>${k + 1}. ${esc(w.m.name)}</b><span>${w.s} ${w.v}, ${w.why}</span></button></li>`).join('') : '<li class="res-note">Все измеренные КИП в норме.</li>';
-        const body = spedHtml();
-        $('resSpedCard').hidden = !body;
-        $('resSped').innerHTML = body;
+        $('resSped').innerHTML = bodies();
         const ms = F.data().meridians;
         // по умолчанию — меридиан, где измерено больше всего точек
         if (mer < 0) mer = ms.map((m, i) => [m.points.filter(p => { const v = val(now, { m, p }); return has(v.l) || has(v.r); }).length, i]).reduce((a, b) => b[0] > a[0] ? b : a)[1];
@@ -201,22 +210,32 @@
     function print() {
         const sheet = document.createElement('div');
         sheet.innerHTML = `<h1>Обследование по Фоллю</h1><p>${esc($('resUser').textContent)} · ${dateText(day)}${old ? ' · сравнение с ' + dateText(cmp) : ''}</p>` +
-            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}${spedHtml() ? `<h2>Фигура SPED</h2><div class="res-sped">${spedHtml()}</div>` : ''}<h2>Протокол</h2>${grid()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
-        printSheet(sheet);
+            `<div class="res-pair"><div><h2>Руки</h2>${$('resHands').innerHTML}</div><div><h2>Ноги</h2>${$('resFeet').innerHTML}</div></div>${legend()}<h2>Фигура человека</h2>${bodies()}<h2>Протокол</h2>${grid()}${table()}${window.FollDrugs?.table(day) || ''}<p class="res-note">Показания электропунктуры не являются медицинским диагнозом.</p>`;
+        printSheet(sheet, `Фолль ${$('resUser').textContent} ${dateText(day)}`);
     }
-    // Общая печать: белый лист вместо страницы
-    function printSheet(sheet) {
+    // Общая печать: белый лист вместо страницы. Имя становится именем файла PDF
+    const app = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.AtlasPrint : null;
+    let clean = null;
+    function printSheet(sheet, name) {
+        clean?.();
+        const title = document.title;
         sheet.id = 'printSheet';
         document.body.append(sheet);
         document.body.classList.add('print-sheet');
-        const done = () => { document.body.classList.remove('print-sheet'); sheet.remove(); };
-        window.addEventListener('afterprint', done, { once: true });
-        window.print();
+        document.title = name;
+        clean = () => { clean = null; document.body.classList.remove('print-sheet'); sheet.remove(); document.title = title; };
+        const end = () => clean?.();
+        if (app) { app.print({ name }).catch(e => showToast(e?.message || 'Не удалось открыть печать')).then(end); return; }
+        // Браузер телефона сообщает «напечатано», ещё готовя лист: убираем его при следующем касании страницы
+        const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        window.addEventListener(phone ? 'pointerdown' : 'afterprint', end, { once: true });
+        if (window.print) window.print(); else { end(); showToast('Этот браузер не умеет печатать. Откройте Атлас в Chrome.'); }
     }
 
     const go = el => {
-        const c = el && el.closest('[data-code],[data-mer],[data-go],[data-body]');
+        const c = el && el.closest('[data-code],[data-mer],[data-go],[data-body],[data-zone]');
         if (!c) return;
+        if (c.dataset.zone) { F.zone(+c.dataset.zone); return; }
         if (c.dataset.body) { F.sped(c.dataset.body); return; }
         if (c.dataset.code) F.open(c.dataset.code, c.dataset.side);
         else F.meridian(c.dataset.go !== undefined ? +c.dataset.go : F.data().meridians.findIndex(m => m.code === c.dataset.mer));
@@ -227,6 +246,6 @@
     $('resCmp').addEventListener('change', e => { cmp = e.target.value; render(); });
     $('resMer').addEventListener('change', e => { mer = +e.target.value; render(); });
     $('resPrint').addEventListener('click', print);
-    if (window.Capacitor?.isNativePlatform?.()) $('resPrint').hidden = true;   // в приложении печати нет
-    window.FollResults = { render, printSheet };
+    if (window.Capacitor?.isNativePlatform?.() && !app) $('resPrint').hidden = true;
+    window.FollResults = { render, printSheet, canPrint: () => !window.Capacitor?.isNativePlatform?.() || !!app };
 })();

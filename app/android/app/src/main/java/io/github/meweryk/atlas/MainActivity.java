@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AtlasFilesPlugin.class);
         registerPlugin(AtlasUpdatePlugin.class);
         registerPlugin(VollUsbPlugin.class);
+        registerPlugin(AtlasPrintPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

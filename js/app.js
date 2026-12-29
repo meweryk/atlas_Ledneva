@@ -477,21 +477,6 @@ function showToast(message) {
     }, 3000);
 }
 
-// ========== ДОПОМІЖНА ФУНКЦІЯ ДЛЯ КЛАСУ ФОЛЛЯ ==========
-function getFolClass(val) {
-    if (val === '' || val === null || val === undefined) return '';
-    const num = parseFloat(val);
-    if (isNaN(num)) return '';
-    if (num >= 0 && num <= 20) return 'fol-range-0-20';
-    if (num >= 21 && num <= 28) return 'fol-range-21-28';
-    if (num >= 29 && num <= 38) return 'fol-range-29-38';
-    if (num >= 39 && num <= 48) return 'fol-range-39-48';
-    if (num >= 49 && num <= 65) return 'fol-range-49-65';
-    if (num >= 66 && num <= 80) return 'fol-range-66-80';
-    if (num >= 81 && num <= 100) return 'fol-range-81-100';
-    return '';
-}
-
 // ========== ЗАВАНТАЖЕННЯ ДАНИХ ==========
 async function loadData() {
     console.log('=== ИНИЦИАЛИЗАЦИЯ АТЛАСА ===');
@@ -2423,6 +2408,28 @@ function renderHistoryPage() {
     updateActiveUserDisplay();
 }
 
+// Одна запись — одна строка. Поля ввода только у записей, которые ещё не сохранены
+function recordRow(rec) {
+    const m = rec.measurements || {}, has = v => v !== null && v !== undefined && v !== '';
+    const time = new Date(rec.timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const zone = rec.pathologyName === 'Фолль: Зоны', name = rec.pointName.split('/')[0].trim();
+    const link = `<span class="point-history-link" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" title="${escapeHtml(name)}">${escapeHtml(name)}</span>`;
+    let vals;
+    if (m.saved) {
+        const chip = (t, v, d, plain) => {
+            if (!has(v)) return '';
+            const c = plain ? null : getFolColor(Math.round(v));
+            return `<span class="rec-chip"${c ? ` style="border-color:${c.fill === '#1f2937' ? '#9fb3b5' : c.fill}"` : ''}>${t} <b>${escapeHtml(v)}</b>${d ? `<i class="is-fall" title="Падение стрелки на ${escapeHtml(d)}">↓${escapeHtml(d)}</i>` : ''}</span>`;
+        };
+        vals = chip('Л', m.folLeft, m.dropLeft, zone) + chip('П', m.folRight, m.dropRight, zone) + chip('Э', m.elediya, null, true);
+    } else {
+        const field = (t, cls, v) => `<label class="rec-field">${t}<input type="number" class="form-control ${cls}" value="${escapeHtml(has(v) ? v : '')}"></label>`;
+        vals = field('Э', 'elediya-input', m.elediya) + field('Л', 'fol-left-input', m.folLeft) + field('П', 'fol-right-input', m.folRight) +
+            '<button type="button" class="btn btn-sm btn-success save-measurement" title="Сохранить" aria-label="Сохранить"><i class="bi bi-check-lg"></i></button>';
+    }
+    return `<div class="record-row${m.saved ? '' : ' is-open'}" data-record-id="${escapeHtml(rec.id)}">${link}<span class="rec-vals">${vals}</span><time>${time}</time></div>`;
+}
+
 function showUserRecords(userId) {
     const selectedUserNameEl = document.getElementById('selectedUserName');
     const recordsListEl = document.getElementById('recordsList');
@@ -2478,53 +2485,14 @@ function showUserRecords(userId) {
                 <div id="${dateId}" class="date-records collapse">
         `;
 
-        sortedPathologies.forEach(pathology => {
-            const pathRecords = byPathology[pathology];
-            pathRecords.sort((a, b) => a.timestamp - b.timestamp);
-
-            html += `<div class="ms-3 mt-2"><em>${escapeHtml(pathology)}</em></div>`;
-            html += `<div class="ms-4">`;
-
-            pathRecords.forEach(rec => {
-                const time = new Date(rec.timestamp).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-                const shortName = rec.pointName.split('/')[0].trim();
-                const isSaved = rec.measurements && rec.measurements.saved;
-                const elediyaVal = rec.measurements?.elediya !== null && rec.measurements?.elediya !== undefined ? rec.measurements.elediya : '';
-                const folLeftVal = rec.measurements?.folLeft !== null && rec.measurements?.folLeft !== undefined ? rec.measurements.folLeft : '';
-                const folRightVal = rec.measurements?.folRight !== null && rec.measurements?.folRight !== undefined ? rec.measurements.folRight : '';
-
-                const folLeftClass = pathology === 'Фолль: Зоны' ? '' : getFolClass(folLeftVal);
-                const folRightClass = pathology === 'Фолль: Зоны' ? '' : getFolClass(folRightVal);
-
-                html += `
-                    <div class="record-row mb-1 px-2 py-0 border rounded" data-record-id="${escapeHtml(rec.id)}">
-                        <div class="d-flex flex-wrap gap-1 align-items-center">
-                            <span class="point-history-link me-2" data-point-name="${escapeHtml(rec.pointName)}" data-pathology="${escapeHtml(rec.pathologyName)}" style="cursor:pointer; text-decoration:underline;">
-                                <strong>${escapeHtml(shortName)}</strong> <span class="text-muted">(${time})</span>
-                            </span>
-                            <div class="d-flex flex-wrap gap-1 ms-auto align-items-center">
-                                <div class="input-group input-group-sm" style="width: 75px;">
-                                    <span class="input-group-text px-1" style="font-size:0.7rem;">Э</span>
-                                    <input type="number" class="form-control elediya-input" placeholder="" value="${escapeHtml(elediyaVal)}" ${isSaved ? 'disabled' : ''}>
-                                </div>
-                                <div class="input-group input-group-sm rec-val">
-                                    <span class="input-group-text px-1" style="font-size:0.7rem;">Л</span>
-                                    <input type="number" class="form-control fol-left-input ${folLeftClass}" placeholder="" value="${escapeHtml(folLeftVal)}" ${isSaved ? 'disabled' : ''}>
-                                    ${rec.measurements?.dropLeft ? `<span class="input-group-text rec-drop" title="Падение стрелки на ${escapeHtml(rec.measurements.dropLeft)}">↓${escapeHtml(rec.measurements.dropLeft)}</span>` : ''}
-                                </div>
-                                <div class="input-group input-group-sm rec-val">
-                                    <span class="input-group-text px-1" style="font-size:0.7rem;">П</span>
-                                    <input type="number" class="form-control fol-right-input ${folRightClass}" placeholder="" value="${escapeHtml(folRightVal)}" ${isSaved ? 'disabled' : ''}>
-                                    ${rec.measurements?.dropRight ? `<span class="input-group-text rec-drop" title="Падение стрелки на ${escapeHtml(rec.measurements.dropRight)}">↓${escapeHtml(rec.measurements.dropRight)}</span>` : ''}
-                                </div>
-                                ${!isSaved ? '<button class="btn btn-sm btn-success save-measurement px-2 py-0" style="font-size:0.75rem;">save</button>' : ''}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-
-            html += `</div>`;
+        // Фолль — одним блоком: меридиан виден по коду точки. Остальное — по патологиям
+        const isVoll = name => name.startsWith('Фолль: ');
+        const voll = sortedPathologies.filter(isVoll).flatMap(p => byPathology[p]);
+        const blocks = sortedPathologies.filter(p => !isVoll(p)).map(p => [p, byPathology[p]]);
+        if (voll.length) blocks.unshift(['Фолль', voll]);
+        blocks.forEach(([title, recs]) => {
+            recs.sort((a, b) => a.timestamp - b.timestamp);
+            html += `<div class="rec-title">${escapeHtml(title)}</div><div class="rec-grid">${recs.map(recordRow).join('')}</div>`;
         });
 
         html += `</div></div>`;
@@ -2546,12 +2514,12 @@ function showUserRecords(userId) {
     document.querySelectorAll('.save-measurement').forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const recordRow = btn.closest('.record-row');
-            if (!recordRow) return;
-            const recordId = recordRow.dataset.recordId;
-            const elediyaInput = recordRow.querySelector('.elediya-input');
-            const folLeftInput = recordRow.querySelector('.fol-left-input');
-            const folRightInput = recordRow.querySelector('.fol-right-input');
+            const row = btn.closest('.record-row');
+            if (!row) return;
+            const recordId = row.dataset.recordId;
+            const elediyaInput = row.querySelector('.elediya-input');
+            const folLeftInput = row.querySelector('.fol-left-input');
+            const folRightInput = row.querySelector('.fol-right-input');
 
             const elediyaVal = elediyaInput.value.trim();
             const folLeftVal = folLeftInput.value.trim();
@@ -2574,19 +2542,16 @@ function showUserRecords(userId) {
             };
             saveHistory(history);
 
-            elediyaInput.disabled = true;
-            folLeftInput.disabled = true;
-            folRightInput.disabled = true;
-            btn.remove();
-
-            if (folLeftVal !== '') folLeftInput.classList.add(getFolClass(folLeftVal));
-            if (folRightVal !== '') folRightInput.classList.add(getFolClass(folRightVal));
+            const box = document.createElement('div');
+            box.innerHTML = recordRow(record);
+            row.replaceWith(box.firstChild);
         });
     });
 
-    document.querySelectorAll('.point-history-link').forEach(link => {
-        link.addEventListener('click', (e) => {
-            e.stopPropagation();
+    recordsListEl.querySelectorAll('.rec-grid').forEach(grid => {
+        grid.addEventListener('click', (e) => {
+            const link = e.target.closest('.point-history-link');
+            if (!link) return;
             const pointName = link.dataset.pointName;
             const pathologyName = link.dataset.pathology;
             // Записи вкладки «Фолль» открываем на рисунке
@@ -2642,7 +2607,7 @@ document.getElementById('addUserNameBtn')?.addEventListener('click', () => {
 });
 
 // ================== ГРАФІК ФОЛЛЯ (НОВЕ) ==================
-const chartState = { mode: 'list', activeDate: null, userId: null };
+const chartState = { mode: 'list', activeDate: null, cmp: '', userId: null };
 
 function ensureChartStyles() {
     if (document.getElementById('chartStyles')) return;
@@ -2667,8 +2632,13 @@ function ensureChartStyles() {
         .chart-date-pill.has-data.active { background: #0e7490; border-color: #0e7490; }
         .chart-container {
             width: 100%; background: #eef6f5; border: 1px solid #b9d5d2;
-            border-radius: 8px; padding: 8px; overflow-x: auto;
+            border-radius: 8px; padding: 8px;
         }
+        .chart-scroll { overflow-x: auto; }
+        .chart-scroll svg { display: block; margin: 0 auto; font-family: system-ui, -apple-system, sans-serif; }
+        .chart-title { margin: 2px 0 0; font-size: 14px; font-weight: 700; color: #24464b; }
+        .chart-cmp { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
+        .chart-cmp select { width: auto; }
         .chart-legend {
             display: flex; gap: 12px; justify-content: center; margin-top: 8px;
             font-size: 11px; color: #475569; flex-wrap: wrap; align-items: center;
@@ -2756,190 +2726,113 @@ function renderFolChart(userId) {
         return;
     }
 
+    // Рисунок и порядок точек Фолля берём из foll.json
+    const F = window.Foll;
+    if (F && !F.data() && !chartState.asked) {
+        chartState.asked = true;
+        F.load().then(ok => ok && chartState.mode === 'chart' && renderFolChart(chartState.userId));
+    }
+    const ready = !!F?.data();
+    const has = v => v !== null && v !== undefined;
+    const measured = r => has(r.measurements?.folLeft) || has(r.measurements?.folRight);
     const byDate = {};
     records.forEach(rec => {
         if (rec.pathologyName === 'Фолль: Зоны') return;   // у зон своя норма, на шкале КИП их не показываем
         const dateStr = new Date(rec.timestamp).toLocaleDateString('ru-RU');
-        if (!byDate[dateStr]) byDate[dateStr] = [];
-        byDate[dateStr].push(rec);
+        (byDate[dateStr] = byDate[dateStr] || []).push(rec);
     });
+    const num = d => d.split('.').reverse().join('');
+    const sortedDates = Object.keys(byDate).sort((a, b) => num(b).localeCompare(num(a)));
+    const full = sortedDates.filter(d => byDate[d].some(measured));
+    if (!byDate[chartState.activeDate]) chartState.activeDate = full[0] || sortedDates[0];
+    const day = chartState.activeDate;
+    if (chartState.cmp === day || !full.includes(chartState.cmp)) chartState.cmp = '';
+    const cmp = chartState.cmp;
 
-    const sortedDates = Object.keys(byDate).sort((a, b) => {
-        const [d1, m1, y1] = a.split('.').map(Number);
-        const [d2, m2, y2] = b.split('.').map(Number);
-        return new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1);
-    });
-
-    if (!chartState.activeDate || !byDate[chartState.activeDate]) {
-        let picked = null;
-        for (const dStr of sortedDates) {
-            const hasFol = byDate[dStr].some(r => {
-                const m = r.measurements;
-                return m && ((m.folLeft !== null && m.folLeft !== undefined) ||
-                             (m.folRight !== null && m.folRight !== undefined));
-            });
-            if (hasFol) { picked = dStr; break; }
-        }
-        chartState.activeDate = picked || sortedDates[0];
-    }
-
-    // ===== Date picker =====
+    // ===== Выбор дня и сравнения =====
     datePicker.innerHTML = '';
     sortedDates.forEach(dateStr => {
-        const recs = byDate[dateStr];
-        const hasFol = recs.some(r => {
-            const m = r.measurements;
-            return m && ((m.folLeft !== null && m.folLeft !== undefined) ||
-                         (m.folRight !== null && m.folRight !== undefined));
-        });
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'chart-date-pill' + (hasFol ? ' has-data' : '') + (dateStr === chartState.activeDate ? ' active' : '');
+        btn.className = 'chart-date-pill' + (full.includes(dateStr) ? ' has-data' : '') + (dateStr === day ? ' active' : '');
         btn.textContent = dateStr;
-        btn.addEventListener('click', () => {
-            chartState.activeDate = dateStr;
-            renderFolChart(chartState.userId);
-        });
+        btn.addEventListener('click', () => { chartState.activeDate = dateStr; renderFolChart(chartState.userId); });
         datePicker.appendChild(btn);
     });
+    const cmpEl = document.getElementById('chartCmp');
+    cmpEl.innerHTML = '<option value="">лево и право</option>' + full.filter(d => d !== day).map(d => `<option value="${d}"${d === cmp ? ' selected' : ''}>с днём ${d}</option>`).join('');
+    cmpEl.onchange = () => { chartState.cmp = cmpEl.value; renderFolChart(chartState.userId); };
 
-    // ===== Данные за выбранную дату =====
-    const dayRecords = byDate[chartState.activeDate] || [];
-    const byPoint = Object.create(null);
-    dayRecords.forEach(rec => {
-        if (!byPoint[rec.pointName]) {
-            byPoint[rec.pointName] = {
-                pointName: rec.pointName, pathologyName: rec.pathologyName,
-                left: null, right: null, dropL: null, dropR: null, timestamp: rec.timestamp
-            };
-        }
-        const m = rec.measurements;
-        if (m) {
-            if (m.folLeft !== null && m.folLeft !== undefined) { byPoint[rec.pointName].left = m.folLeft; byPoint[rec.pointName].dropL = m.dropLeft; }
-            if (m.folRight !== null && m.folRight !== undefined) { byPoint[rec.pointName].right = m.folRight; byPoint[rec.pointName].dropR = m.dropRight; }
-        }
-    });
-
-    const points = Object.values(byPoint).sort((a, b) => a.timestamp - b.timestamp);
-    const hasAnyFol = points.some(p => p.left !== null || p.right !== null);
-    if (!hasAnyFol) {
-        container.innerHTML = `<div class="chart-empty">За ${chartState.activeDate} нет измерений фолля</div>`;
+    // ===== Показания за день: код точки → { l, r, dl, dr } =====
+    const collect = date => {
+        const out = new Map();
+        (byDate[date] || []).slice().sort((a, b) => a.timestamp - b.timestamp).forEach(rec => {
+            if (!measured(rec)) return;
+            const m = rec.measurements, old = F?.isLegacy(rec.pathologyName);
+            const same = old && ready ? F.findOld(rec.pointName) : null;
+            const name = same ? F.recName(same) : rec.pointName, voll = !!same || rec.pathologyName.startsWith('Фолль: ');
+            const key = (voll ? 'v:' : rec.pathologyName + ':') + name;
+            const p = out.get(key) || { name, path: rec.pathologyName, voll };
+            if (has(m.folLeft)) { p.l = m.folLeft; p.dl = m.dropLeft; }
+            if (has(m.folRight)) { p.r = m.folRight; p.dr = m.dropRight; }
+            out.set(key, p);
+        });
+        return out;
+    };
+    const now = collect(day), was = cmp ? collect(cmp) : new Map();
+    const points = [...new Map([...now, ...was]).keys()].map(key => ({ ...(now.get(key) || was.get(key)), now: now.get(key) || {}, was: was.get(key) || {} }));
+    if (!points.length) {
+        container.innerHTML = `<div class="chart-empty">За ${day} нет измерений фолля</div>`;
         return;
     }
+    const place = new Map();   // имя записи → [номер по порядку меридианов, рука ли]
+    if (ready) F.data().meridians.forEach(m => m.points.forEach(p => place.set(F.recName({ m, p }), [place.size, /^hand/.test(p.view)])));
+    const pos = p => p.voll && place.get(p.name);
+    const inOrder = list => list.sort((a, b) => pos(a)[0] - pos(b)[0]);
+    const groups = [
+        ['Руки', inOrder(points.filter(p => pos(p)?.[1]))],
+        ['Ноги', inOrder(points.filter(p => pos(p) && !pos(p)[1]))],
+        [ready ? 'Другие точки' : 'Точки', points.filter(p => !pos(p))]
+    ].filter(g => g[1].length);
 
-    // ===== SVG-геометрия =====
-    const padding = { top: 18, right: 12, bottom: points.length > 5 ? 52 : 36, left: 32 };
-    const chartH = 140;
-    const minGroupW = 34, maxGroupW = 46;
-    const minWidth = padding.left + padding.right + points.length * minGroupW;
-    // График не растягивается на весь экран: столбики стоят рядом, их легко сравнить
-    const width = Math.max(Math.min(container.clientWidth || 0, padding.left + padding.right + points.length * maxGroupW), minWidth, 320);
-    const height = chartH + padding.top + padding.bottom;
-    const innerW = width - padding.left - padding.right;
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const height = Math.max(200, Math.min(300, Math.round(window.innerHeight * 0.34)));
+    const draw = (title, list) => {
+        const pad = { top: 26, right: 10, bottom: 34, left: 30 };
+        const bars = cmp ? [['l', 'was'], ['l', 'now'], ['r', 'was'], ['r', 'now']] : [['l', 'now'], ['r', 'now']];
+        const barW = cmp ? 13 : 15, gap = 2, pairGap = 5, inner = bars.length * barW + (cmp ? 2 * gap : 0) + pairGap;
+        const room = (container.clientWidth || 320) - 18 - pad.left - pad.right;
+        const groupW = Math.max(inner + 8, Math.min(inner + 40, room / list.length));
+        const width = pad.left + pad.right + groupW * list.length, base = pad.top + height, Y = v => base - Math.min(100, Math.max(0, v)) / 100 * height;
+        let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${base + pad.bottom}" width="${width}" height="${base + pad.bottom}" role="img" aria-label="${title}, показания слева и справа">`;
+        s += `<rect x="${pad.left}" y="${Y(65)}" width="${width - pad.left - pad.right}" height="${Y(49) - Y(65)}" fill="#86efac" opacity="0.3"/>`;
+        for (let v = 0; v <= 100; v += 10) s += `<line x1="${pad.left}" y1="${Y(v)}" x2="${width - pad.right}" y2="${Y(v)}" stroke="${v ? '#d3dfde' : '#9ca3af'}"/>` + (v % 20 ? '' : `<text x="${pad.left - 5}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#5b6b6d">${v}</text>`);
+        list.forEach((p, i) => {
+            const cx = pad.left + groupW * (i + 0.5);
+            let x = cx - inner / 2;
+            bars.forEach(([k, when], j) => {
+                const d = p[when], v = d[k], fall = d['d' + k], c = has(v) ? getFolColor(Math.round(v)) : null;
+                if (c) {
+                    const old = when === 'was', mid = x + barW / 2, top = fall ? Y(v + fall) : Y(v);
+                    s += `<g><title>${esc(p.name)}, ${k === 'l' ? 'левая' : 'правая'}${cmp ? ', ' + (old ? cmp : day) : ''}: ${esc(v)}${fall ? ', стрелка упала на ' + esc(fall) : ''}</title>` +
+                        `<rect x="${x}" y="${Y(v)}" width="${barW}" height="${base - Y(v)}" rx="2" fill="${c.fill}" stroke="${c.stroke}"${old ? ' opacity="0.4"' : ''}/>` +
+                        (fall ? `<rect x="${x + .5}" y="${top}" width="${barW - 1}" height="${Y(v) - top}" fill="#fecaca" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="3 2"/><text x="${mid}" y="${top - 14}" text-anchor="middle" font-size="10" font-weight="700" fill="#b91c1c">↓${esc(fall)}</text>` : '') +
+                        `<text x="${mid}" y="${top - 4}" text-anchor="middle" font-size="${cmp ? 10 : 11}" font-weight="600" fill="${old ? '#6b7f81' : c.text}">${esc(Math.round(v))}</text></g>`;
+                }
+                x += barW + (cmp ? (j % 2 ? pairGap : gap) : pairGap);
+            });
+            const side = inner / 4 + 1;
+            s += [['Л', cx - side], ['П', cx + side]].map(([t, a]) => `<text x="${a}" y="${base + 12}" text-anchor="middle" font-size="9" fill="#64748b">${t}</text>`).join('') +
+                `<text x="${cx}" y="${base + 27}" text-anchor="middle" font-size="12" fill="#0a58ca" class="chart-x-label" data-point-name="${esc(p.name)}" data-pathology="${esc(p.path)}">${esc(shortPointLabel(p.name))}</text>`;
+        });
+        return `<h4 class="chart-title">${title}</h4><div class="chart-scroll">${s}</svg></div>`;
+    };
 
-    const maxVal = 100;
-    const yTicks = [0, 20, 40, 60, 80, 100];
-    const groupW = innerW / points.length;
-    const barW = Math.min(groupW * 0.32, 11);
-    const gap = Math.max(3, groupW * 0.06);
-    const pairW = barW * 2 + gap;
-    const baseY = padding.top + chartH;
-
-    const esc = s => String(s)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="display:block; margin:0 auto; font-family: system-ui, -apple-system, sans-serif;">`;
-
-    // Сетка
-    yTicks.forEach(val => {
-        const y = padding.top + chartH - (val / maxVal) * chartH;
-        svg += `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="#e5e7eb" stroke-dasharray="3 4" />`;
-        svg += `<text x="${padding.left - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6b7280">${val}</text>`;
-    });
-
-    // Оптимальная зона 49–65
-    const yTopOpt = padding.top + chartH - (65 / maxVal) * chartH;
-    const yBotOpt = padding.top + chartH - (49 / maxVal) * chartH;
-    svg += `<rect x="${padding.left}" y="${yTopOpt}" width="${innerW}" height="${yBotOpt - yTopOpt}" fill="#86efac" opacity="0.13" />`;
-    svg += `<line x1="${padding.left}" y1="${yTopOpt}" x2="${width - padding.right}" y2="${yTopOpt}" stroke="#22c55e" stroke-dasharray="4 4" opacity="0.55" stroke-width="1" />`;
-    svg += `<line x1="${padding.left}" y1="${yBotOpt}" x2="${width - padding.right}" y2="${yBotOpt}" stroke="#22c55e" stroke-dasharray="4 4" opacity="0.55" stroke-width="1" />`;
-
-    // Оси
-    svg += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${baseY}" stroke="#9ca3af" stroke-width="1" />`;
-    svg += `<line x1="${padding.left}" y1="${baseY}" x2="${width - padding.right}" y2="${baseY}" stroke="#9ca3af" stroke-width="1" />`;
-
-    // ===== Столбики (цвет по шкале КИП) =====
-    const rotateLabels = points.length > 5;
-    points.forEach((p, i) => {
-        const cx = padding.left + groupW * i + groupW / 2;
-        const leftX = cx - pairW / 2;
-        const rightX = leftX + barW + gap;
-
-        const hasLeft = p.left !== null && p.left !== undefined;
-        const hasRight = p.right !== null && p.right !== undefined;
-        const leftVal = hasLeft ? Math.min(Math.max(p.left, 0), 100) : 0;
-        const rightVal = hasRight ? Math.min(Math.max(p.right, 0), 100) : 0;
-        const leftH = (leftVal / maxVal) * chartH;
-        const rightH = (rightVal / maxVal) * chartH;
-
-        const leftColors = hasLeft ? getFolColor(p.left) : getFolEmptyColor();
-        const rightColors = hasRight ? getFolColor(p.right) : getFolEmptyColor();
-
-        // Левый столбик (позиция «Л»)
-        svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - leftH).toFixed(1)}" width="${barW.toFixed(1)}" height="${leftH.toFixed(1)}" fill="${leftColors.fill}" stroke="${leftColors.stroke}" stroke-width="1" rx="2" />`;
-        if (p.dropL) {
-            const top = Math.min(100, p.left + p.dropL) / maxVal * chartH;
-            svg += `<rect x="${leftX.toFixed(1)}" y="${(baseY - top).toFixed(1)}" width="${barW.toFixed(1)}" height="${(top - leftH).toFixed(1)}" fill="none" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="3 2" />`;
-        }
-        if (hasLeft) {
-            svg += `<text x="${(p.dropL ? leftX + barW : leftX + barW / 2).toFixed(1)}" y="${(baseY - (p.dropL ? Math.min(100, p.left + p.dropL) / maxVal * chartH : leftH) - 4).toFixed(1)}" text-anchor="${p.dropL ? 'end' : 'middle'}" font-size="10" fill="${leftColors.text}" font-weight="600">${esc(p.left)}${p.dropL ? "↓" + esc(p.dropL) : ""}</text>`;
-        }
-
-        // Правый столбик (позиция «П»)
-        svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - rightH).toFixed(1)}" width="${barW.toFixed(1)}" height="${rightH.toFixed(1)}" fill="${rightColors.fill}" stroke="${rightColors.stroke}" stroke-width="1" rx="2" />`;
-        if (p.dropR) {
-            const top = Math.min(100, p.right + p.dropR) / maxVal * chartH;
-            svg += `<rect x="${rightX.toFixed(1)}" y="${(baseY - top).toFixed(1)}" width="${barW.toFixed(1)}" height="${(top - rightH).toFixed(1)}" fill="none" stroke="#b91c1c" stroke-width="1.2" stroke-dasharray="3 2" />`;
-        }
-        if (hasRight) {
-            svg += `<text x="${(p.dropR ? rightX + 0 : rightX + barW / 2).toFixed(1)}" y="${(baseY - (p.dropR ? Math.min(100, p.right + p.dropR) / maxVal * chartH : rightH) - 4).toFixed(1)}" text-anchor="${p.dropR ? 'start' : 'middle'}" font-size="10" fill="${rightColors.text}" font-weight="600">${esc(p.right)}${p.dropR ? "↓" + esc(p.dropR) : ""}</text>`;
-        }
-
-        // Короткая метка Л/П под столбиком
-        svg += `<text x="${(leftX + barW / 2).toFixed(1)}" y="${(baseY + 12).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64748b">Л</text>`;
-        svg += `<text x="${(rightX + barW / 2).toFixed(1)}" y="${(baseY + 12).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64748b">П</text>`;
-
-        // Подпись точки (короткий код) — кликабельная
-        const shortName = shortPointLabel(p.pointName);
-        const labelY = baseY + 26;
-        const safeName = esc(shortName);
-        const safeFull = esc(p.pointName);
-        const safePath = esc(p.pathologyName);
-        const labelAttrs = `data-point-name="${safeFull}" data-pathology="${safePath}" class="chart-x-label"`;
-        if (rotateLabels) {
-            svg += `<text x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="end" font-size="11" fill="#0d6efd" ${labelAttrs} transform="rotate(-32 ${cx.toFixed(1)} ${labelY.toFixed(1)})">${safeName}</text>`;
-        } else {
-            svg += `<text x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="12" fill="#0d6efd" ${labelAttrs}>${safeName}</text>`;
-        }
-    });
-
-    svg += '</svg>';
-
-    // ===== Легенда: цветовая шкала КИП =====
-    container.innerHTML = svg + `
-        <div class="chart-legend">
-            <span><span class="swatch" style="background:#1f2937; border-color:#111827;"></span>0–20</span>
-            <span><span class="swatch" style="background:#a855f7; border-color:#6b21a8;"></span>21–28</span>
-            <span><span class="swatch" style="background:#3b82f6; border-color:#1e40af;"></span>29–38</span>
-            <span><span class="swatch" style="background:#6366f1; border-color:#3730a3;"></span>39–48</span>
-            <span><span class="swatch" style="background:#22c55e; border-color:#15803d;"></span><strong>49–65 (оптимум)</strong></span>
-            <span><span class="swatch" style="background:#f97316; border-color:#c2410c;"></span>66–80</span>
-            <span><span class="swatch" style="background:#ef4444; border-color:#991b1b;"></span>81–100</span>
-        </div>
-        <div style="text-align:center; font-size:11px; color:#64748b; margin-top:6px;">
-            Л — левая сторона, П — правая сторона · ${points.some(p => p.dropL || p.dropR) ? 'красный пунктир и ↓ — падение стрелки' : 'падений стрелки в этот день не записано'} · цвет по шкале КИП Фолля
-        </div>`;
+    const swatch = (c, t) => `<span><span class="swatch" style="background:${c}"></span>${t}</span>`;
+    const falls = points.some(p => p.now.dl || p.now.dr || p.was.dl || p.was.dr);
+    container.innerHTML = groups.map(g => draw(...g)).join('') + `
+        <div class="chart-legend">${swatch('#1f2937', '0–20') + swatch('#a855f7', '21–28') + swatch('#3b82f6', '29–38') + swatch('#6366f1', '39–48') + swatch('#22c55e', '<strong>49–65 норма</strong>') + swatch('#f97316', '66–80') + swatch('#ef4444', '81–100')}</div>
+        <div class="chart-legend"><span>Л левая, П правая сторона</span>${cmp ? `<span>бледные столбики: ${cmp}, яркие: ${day}</span>` : ''}<span>${falls ? '<b style="color:#b91c1c">↓8</b> и пунктир: стрелка упала на 8' : 'падений стрелки не записано'}</span></div>`;
 
     // ===== Клик по метке точки → карточка точки =====
     container.querySelectorAll('.chart-x-label').forEach(el => {
